@@ -3,7 +3,7 @@ from http import HTTPStatus
 from unittest.mock import MagicMock, patch
 
 from django.test import override_settings
-from django.utils.timezone import now
+from django.utils.timezone import localdate, now
 
 from app_utils.testdata_factories import GroupFactory
 from app_utils.testing import NoSocketsTestCase
@@ -12,10 +12,11 @@ from memberaudit.tests.testdata.factories_2 import (
     CharacterOnlineStatusFactory,
 )
 
-from inactivity.models import LeaveOfAbsence, Webhook
+from inactivity.models import InactivityPing, LeaveOfAbsence, Webhook
 from inactivity.tasks import check_inactivity
 from inactivity.tests.factories import (
     InactivityPingConfigFactory,
+    InactivityPingFactory,
     LeaveOfAbsenceFactory,
     UserMainManagerFactory,
     UserMainRequestorFactory,
@@ -112,6 +113,21 @@ class TestFrontend(NoSocketsTestCase):
         self.assertEqual(loa.approver, user)
         self.assertTrue(mock_messages.success.called)
         self.assertTrue(mock_send)
+
+    def test_should_remove_user_from_inactive_users_when_leave_is_approved(
+        self, mock_messages, mock_send
+    ):
+        # given
+        loa = LeaveOfAbsenceFactory(
+            start=localdate(), end=localdate() + dt.timedelta(days=7)
+        )
+        InactivityPingFactory(user=loa.user)
+        other_ping = InactivityPingFactory()
+        self.client.force_login(UserMainManagerFactory())
+        # when
+        self.client.post(f"/inactivity/loa_requests/{loa.pk}/approve")
+        # then
+        self.assertEqual(InactivityPing.objects.get(), other_ping)
 
     def test_should_cancel_request(self, mock_messages, mock_send):
         # given
