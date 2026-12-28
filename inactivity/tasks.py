@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy as _
 
 from allianceauth.notifications import notify
 from allianceauth.services.hooks import get_extension_logger
+from allianceauth.services.tasks import QueueOnce
 from memberaudit.models import Character
 
 from inactivity.app_settings import (
@@ -129,9 +130,13 @@ def check_inactivity_for_user(user_pk: int):
             )
 
 
-@shared_task
+@shared_task(base=QueueOnce)
 def send_inactivity_ping(user_pk: int, config_pk: int):
     """Send an inactivity ping to webhooks."""
+    # The ping may have been created after this task was queued
+    if InactivityPing.objects.filter(user_id=user_pk, config_id=config_pk).exists():
+        return
+
     user = User.objects.get(pk=user_pk)
     characters: QuerySet[Character] = Character.objects.owned_by_user(user)
     last_login_at = characters.aggregate(Max("online_status__last_login")).get(

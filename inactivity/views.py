@@ -22,6 +22,7 @@ from inactivity.models import (
     LeaveOfAbsence,
     Webhook,
 )
+from inactivity.tasks import check_inactivity_for_user
 
 
 @login_required
@@ -194,6 +195,7 @@ def approve_loa_request(request: HttpRequest, loa_request_pk: int):
     loa.approver = request.user
     loa.reason = None
     loa.save()
+    check_inactivity_for_user.delay(user_pk=loa.user.pk)
     messages.success(request, _("You have approved: %s") % loa)
     message = _("%(loa)s has been approved by %(approver_name)s") % {
         "loa": loa,

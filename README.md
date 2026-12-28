@@ -65,7 +65,7 @@ Add the following lines to your `local.py` to enable the periodic task:
 ```python
 CELERYBEAT_SCHEDULE["inactivity_check_inactivity"] = {
     "task": "inactivity.tasks.check_inactivity",
-    "schedule": crontab(minute=0, hour=0),
+    "schedule": 3600,  # 1 hour
 }
 ```
 
@@ -130,6 +130,11 @@ If you select both groups and states, the policy only applies to users who have 
 The app checks all users who have at least one character registered in Member Audit. Users become inactive when none of their registered characters has been online for the number of days set in a policy, e.g. 30 days.
 
 When a user becomes inactive, the app notifies the user, sends a message to your [Discord webhooks](#discord-webhooks) and adds the user to the **Inactive Users** page. This happens only once per policy. Users are removed from the page when they become active again or go on leave.
+
+The checks run every hour. They also run right after:
+
+- You add a policy or change its days, groups or states: all users are checked
+- A manager approves a leave request: only the user who requested the leave is checked
 
 A user is not reported as inactive:
 
