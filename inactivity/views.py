@@ -1,7 +1,5 @@
 """Views for Inactivity."""
 
-from typing import Optional
-
 import humanize
 
 from django.contrib import messages
@@ -263,14 +261,12 @@ def inactive_users_data(request: HttpRequest) -> JsonResponse:
     return JsonResponse({"data": data})
 
 
-def _add_common_context(context: Optional[dict] = None) -> dict:
+def _add_common_context(context: dict | None = None) -> dict:
     """Add common data to context used by all views."""
     context = context or {}
     new_context = {
-        **{
-            "app_title": "Leave of Absence",
-            "unapproved_count": LeaveOfAbsence.objects.unapproved_count(),
-        },
+        "app_title": "Leave of Absence",
+        "unapproved_count": LeaveOfAbsence.objects.unapproved_count(),
         **context,
     }
     return new_context

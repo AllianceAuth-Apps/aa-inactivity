@@ -15,6 +15,7 @@ class CreateRequestForm(forms.ModelForm):
     """A form for creating a new inactivity request."""
 
     def __init__(self, *args, **kwargs) -> None:
+        """Take the requesting user as additional `user` argument."""
         self._user = kwargs.pop("user")
         super().__init__(*args, **kwargs)
         self.fields["notes"].required = True
@@ -24,9 +25,10 @@ class CreateRequestForm(forms.ModelForm):
         fields = ["start", "end", "notes"]
 
     def clean(self):
+        """Reject invalid time frames and overlaps with pending requests."""
         data = super().clean()
-        start = data["start"] if "start" in data else None
-        end = data["end"] if "end" in data else None
+        start = data.get("start")
+        end = data.get("end")
         today = now().date()
 
         if end and start and end < start:
@@ -41,9 +43,8 @@ class CreateRequestForm(forms.ModelForm):
             if end:
                 if pending.exclude(Q(end__lte=start) | Q(start__gte=end)).exists():
                     overlapping = True
-            else:
-                if pending.exclude(end__lte=start).exists():
-                    overlapping = True
+            elif pending.exclude(end__lte=start).exists():
+                overlapping = True
 
             if overlapping:
                 raise ValidationError(
@@ -55,6 +56,7 @@ class CreateRequestForm(forms.ModelForm):
                 )
 
     def save(self, *args, **kwargs) -> Any:
+        """Save the request for the current user."""
         self.instance.user = self._user  # add current user
         return super().save(*args, **kwargs)
 

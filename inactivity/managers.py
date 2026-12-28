@@ -1,7 +1,5 @@
 """Managers for Inactivity."""
 
-# pylint: disable = missing-class-docstring
-
 from __future__ import annotations
 
 import re
@@ -17,6 +15,8 @@ if TYPE_CHECKING:
 
 
 class LeaveOfAbsenceQuerySet(models.QuerySet):
+    """Queryset for leave of absence requests."""
+
     def filter_pending(self):
         """Filter all pending requests."""
         return self.filter(Q(end=None) | Q(end__gt=now()), Q(approver=None))
@@ -37,6 +37,8 @@ class LeaveOfAbsenceQuerySet(models.QuerySet):
 
 
 class LeaveOfAbsenceManagerBase(models.Manager):
+    """Base manager for leave of absence requests."""
+
     def unapproved_count(self):
         """Count number of unapproved requests."""
         return self.filter_pending().count()
@@ -46,6 +48,8 @@ LeaveOfAbsenceManager = LeaveOfAbsenceManagerBase.from_queryset(LeaveOfAbsenceQu
 
 
 class InactivityPingConfigQueryset(models.QuerySet):
+    """Queryset for inactivity policies."""
+
     def relevant_for_user(self, user: User):
         """Webhooks that are relevant for the given user."""
         pks = {config.pk for config in self.all() if config.is_applicable_to(user)}
@@ -53,7 +57,7 @@ class InactivityPingConfigQueryset(models.QuerySet):
 
 
 class InactivityPingConfigManagerBase(models.Manager):
-    pass
+    """Base manager for inactivity policies."""
 
 
 InactivityPingConfigManager = InactivityPingConfigManagerBase.from_queryset(
@@ -62,6 +66,8 @@ InactivityPingConfigManager = InactivityPingConfigManagerBase.from_queryset(
 
 
 class WebhookQueryset(models.QuerySet):
+    """Queryset for webhooks."""
+
     def relevant_for_user(self, user: User):
         """Webhooks that are relevant for the given user."""
         from inactivity.models import InactivityPingConfig
@@ -77,6 +83,8 @@ class WebhookQueryset(models.QuerySet):
 
 
 class WebhookManagerBase(models.Manager):
+    """Base manager for webhooks."""
+
     def send_message_to_active_webhooks(
         self, loa: LeaveOfAbsence, notif_type: Webhook.NotificationType, message: str
     ):

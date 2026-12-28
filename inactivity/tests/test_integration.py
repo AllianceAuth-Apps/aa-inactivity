@@ -2,15 +2,14 @@ import datetime as dt
 from http import HTTPStatus
 from unittest.mock import MagicMock, patch
 
-from memberaudit.tests.testdata.factories_2 import (
-    CharacterFactory,
-    CharacterOnlineStatusFactory,
-)
-
 from django.test import override_settings
 from django.utils.timezone import now
 
 from app_utils.testing import NoSocketsTestCase
+from memberaudit.tests.testdata.factories_2 import (
+    CharacterFactory,
+    CharacterOnlineStatusFactory,
+)
 
 from inactivity.models import LeaveOfAbsence, Webhook
 from inactivity.tasks import check_inactivity
