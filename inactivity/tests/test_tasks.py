@@ -4,14 +4,14 @@ from unittest.mock import patch
 
 import discord
 from celery.exceptions import Retry as CeleryRetry
-from memberaudit.tests.testdata.factories_2 import (
-    CharacterFactory,
-    CharacterOnlineStatusFactory,
-)
 
 from django.utils.timezone import now
 
 from app_utils.testing import NoSocketsTestCase
+from memberaudit.tests.testdata.factories_2 import (
+    CharacterFactory,
+    CharacterOnlineStatusFactory,
+)
 
 from inactivity import tasks
 from inactivity.models import InactivityPing, Webhook
@@ -333,7 +333,7 @@ class TestCheckInactivity(NoSocketsTestCase):
 
 
 class FakeResponse:
-    def __init__(self, status: int, headers: dict = None):
+    def __init__(self, status: int, headers: dict | None = None):
         self.status = int(status)
         self.reason = "Dummy reason"
         self.text = "Dummy text"

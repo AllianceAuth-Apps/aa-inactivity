@@ -5,11 +5,10 @@ An app for monitoring game activity of members with Member Audit and Alliance Au
 [![release](https://img.shields.io/pypi/v/aa-inactivity?label=release)](https://pypi.org/project/aa-inactivity/)
 [![python](https://img.shields.io/pypi/pyversions/aa-inactivity)](https://pypi.org/project/aa-inactivity/)
 [![django](https://img.shields.io/pypi/djversions/aa-inactivity?label=django)](https://pypi.org/project/aa-inactivity/)
-[![CI/CD Pipeline](https://github.com/AllianceAuth-Apps/aa-inactivity/actions/workflows/ci-cd.yaml/badge.svg)](https://github.com/AllianceAuth-Apps/aa-inactivity/actions/workflows/ci-cd.yaml)
+[![CI/CD](https://github.com/AllianceAuth-Apps/aa-inactivity/actions/workflows/ci-cd.yaml/badge.svg)](https://github.com/AllianceAuth-Apps/aa-inactivity/actions/workflows/ci-cd.yaml)
 [![codecov](https://codecov.io/github/AllianceAuth-Apps/aa-inactivity/graph/badge.svg?token=Ul05hiVwxK)](https://codecov.io/github/AllianceAuth-Apps/aa-inactivity)
 [![license](https://img.shields.io/badge/license-GNU%20GPLv3%20-green)](https://github.com/AllianceAuth-Apps/aa-inactivity#GPL-3.0-1-ov-file)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![chat](https://img.shields.io/discord/790364535294132234)](https://discord.gg/zmh52wnfvM)
 
 ## Content
@@ -66,9 +65,9 @@ pip install aa-inactivity
 Add `inactivity` to your `INSTALLED_APPS`, and add the following task definition:
 
 ```python
-CELERYBEAT_SCHEDULE['inactivity_check_inactivity'] = {
-    'task': 'inactivity.tasks.check_inactivity',
-    'schedule': crontab(minute=0, hour=0),
+CELERYBEAT_SCHEDULE["inactivity_check_inactivity"] = {
+    "task": "inactivity.tasks.check_inactivity",
+    "schedule": crontab(minute=0, hour=0),
 }
 ```
 

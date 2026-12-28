@@ -1,6 +1,6 @@
 """Helpers for Inactivity."""
 
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from django.contrib.auth.models import User
 
@@ -11,7 +11,7 @@ from app_utils.views import bootstrap_icon_plus_name_html
 class UserForDisplay(NamedTuple):
     """User with additional information for display."""
 
-    character: Optional[EveCharacter]
+    character: EveCharacter | None
     html: str
     icon_url: str
     name: str

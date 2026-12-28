@@ -21,7 +21,7 @@ from inactivity.managers import (
 )
 
 
-class General(models.Model):
+class General(models.Model):  # noqa: DJ008
     """Meta model for app permissions"""
 
     class Meta:
@@ -123,7 +123,8 @@ class LeaveOfAbsence(models.Model):
         User, on_delete=models.SET_NULL, blank=True, null=True, related_name="+"
     )
     created_at = models.DateTimeField(null=True, default=None)
-    reason = models.TextField(
+    # NULL means the request was not denied
+    reason = models.TextField(  # noqa: DJ001
         blank=True,
         null=True,
         default=None,
@@ -167,6 +168,7 @@ class LeaveOfAbsence(models.Model):
         }
 
     def save(self, *args, **kwargs) -> None:
+        """Set the creation time of new requests."""
         is_new = self._state.adding is True
         if is_new and not self.created_at:
             self.created_at = now()
@@ -243,7 +245,7 @@ class LeaveOfAbsence(models.Model):
 
 
 class Webhook(models.Model):
-    "A webhook configuration to send message to."
+    """A webhook configuration to send message to."""
 
     class NotificationType(models.TextChoices):
         """A notification type."""

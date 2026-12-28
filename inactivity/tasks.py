@@ -7,16 +7,16 @@ import discord
 import humanize
 import requests
 from celery import Task, shared_task
-from memberaudit.models import Character
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db.models import Max, Q, QuerySet
-from django.utils.timezone import now
+from django.utils.timezone import localdate, now
 from django.utils.translation import gettext_lazy as _
 
 from allianceauth.notifications import notify
 from allianceauth.services.hooks import get_extension_logger
+from memberaudit.models import Character
 
 from inactivity.app_settings import (
     INACTIVITY_NOTIFY_USER,
@@ -34,6 +34,7 @@ class ModifiedSession(requests.Session):
     """
 
     def post(self, *args, **kwargs) -> requests.Response:
+        """Send a POST request with a timeout."""
         return super().post(*args, timeout=30, **kwargs)
 
 
@@ -59,7 +60,7 @@ def check_inactivity():
 def check_inactivity_for_user(user_pk: int):
     """Perform inactivity checks for given user."""
     user = User.objects.get(pk=user_pk)
-    today = dt.date.today()
+    today = localdate()
 
     has_active_loa = user.leave_of_absence_requests.filter(
         Q(start__lt=today), Q(end=None) | Q(end__gt=today), ~Q(approver=None)
@@ -154,5 +155,5 @@ def send_message_to_webhook(self: Task, webhook_pk: int, content: str):
                     retry_after,
                     exc.response.text,
                 )
-                raise self.retry(countdown=retry_after)
+                raise self.retry(countdown=retry_after) from exc
             raise exc

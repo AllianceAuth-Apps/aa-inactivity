@@ -1,8 +1,8 @@
+from app_utils.testdata_factories import GroupFactory
 from app_utils.testing import NoSocketsTestCase
 
 from inactivity.models import InactivityPingConfig, LeaveOfAbsence, Webhook
 from inactivity.tests.factories import (
-    GroupFactory,
     InactivityPingConfigFactory,
     LeaveOfAbsenceFactory,
     UserMainRequestorFactory,
