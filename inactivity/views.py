@@ -48,7 +48,7 @@ def my_open_requests_data(request: HttpRequest):
     for loa_request in LeaveOfAbsence.objects.filter_pending().filter(
         user=request.user
     ):
-        row = loa_request.to_output_dict()
+        row = _make_loa_row(loa_request)
         actions = _make_action_button_html(
             label=_("Cancel"),
             url=reverse("inactivity:cancel_loa_request", args=[loa_request.pk]),
@@ -70,7 +70,7 @@ def my_completed_requests_data(request: HttpRequest) -> JsonResponse:
         .filter(user=request.user)
         .annotate_status()
     ):
-        row = loa_request.to_output_dict()
+        row = _make_loa_row(loa_request)
         data.append(row)
     return JsonResponse({"data": data})
 
@@ -129,7 +129,7 @@ def list_pending_loa_requests(request: HttpRequest):
     """Render list view returning all pending loa requests."""
     data = []
     for loa_request in LeaveOfAbsence.objects.filter_pending():
-        row = loa_request.to_output_dict()
+        row = _make_loa_row(loa_request)
         actions = [
             _make_action_button_html(
                 label="Approve",
@@ -155,7 +155,7 @@ def list_processed_loa_requests(request: HttpRequest) -> JsonResponse:
     """Render list view for processed loa requests."""
     data = []
     for loa_request in LeaveOfAbsence.objects.filter_processed().annotate_status():
-        row = loa_request.to_output_dict()
+        row = _make_loa_row(loa_request)
         row["actions"] = ""
         data.append(row)
     return JsonResponse({"data": data})
@@ -273,6 +273,61 @@ def _add_common_context(context: dict | None = None) -> dict:
         **context,
     }
     return new_context
+
+
+def _make_loa_row(loa_request: LeaveOfAbsence) -> dict:
+    """Return a leave request as row for DataTables.
+
+    DataTables renders the values as HTML, so user content must be escaped.
+    """
+    requestor_display = user_for_display(loa_request.user)
+    requestor_corporation_name = (
+        requestor_display.character.corporation_name
+        if requestor_display.character
+        else ""
+    )
+    approver_display = (
+        user_for_display(loa_request.approver) if loa_request.approver else None
+    )
+    duration = (
+        humanize.naturaldelta(loa_request.end - loa_request.start)
+        if loa_request.end
+        else _("open end")
+    )
+    created_at_display = (
+        humanize.naturaltime(loa_request.created_at) if loa_request.created_at else "?"
+    )
+    try:
+        status = loa_request.status  # type: ignore
+    except AttributeError:
+        status_html = ""
+    else:
+        if status == LeaveOfAbsence.Status.DENIED:
+            status_html = format_html(
+                '<span class="text-danger text-underline-dotted" title="{}">{}</span>',
+                f"Reason: {loa_request.reason}",
+                status,
+            )
+        else:
+            status_html = format_html('<span class="text-success">{}</span>', status)
+
+    return {
+        "approver_html": approver_display.html if approver_display else "",
+        "created_at": {
+            "display": created_at_display,
+            "sort": loa_request.created_at.isoformat()
+            if loa_request.created_at
+            else "",
+        },
+        "duration": duration,
+        "end": loa_request.end_text,
+        "notes": escape(loa_request.notes) if loa_request.notes else "-",
+        "requestor_html": requestor_display.html,
+        "requestor_corporation": escape(requestor_corporation_name),
+        "pk": loa_request.pk,
+        "start": loa_request.start,
+        "status_html": status_html,
+    }
 
 
 def _make_action_button_html(

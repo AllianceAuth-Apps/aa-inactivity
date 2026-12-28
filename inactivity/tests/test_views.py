@@ -22,7 +22,10 @@ from inactivity.views import (
     inactive_users_data,
     index,
     list_pending_loa_requests,
+    list_processed_loa_requests,
     manage_requests,
+    my_completed_requests_data,
+    my_open_requests_data,
     my_requests,
 )
 
@@ -93,6 +96,69 @@ class TestViewsAreWorking(NoSocketsTestCase):
         data = json_response_to_python(response)
         pks = {row["pk"] for row in data["data"]}
         self.assertSetEqual(pks, {unapproved_loa.pk})
+
+    def test_list_processed_loa_requests(self):
+        # given
+        LeaveOfAbsenceFactory()
+        approved_loa = LeaveOfAbsenceFactory(is_approved=True)
+        denied_loa = LeaveOfAbsenceFactory(is_denied=True, reason="Not now")
+        request = self.factory.get(reverse("inactivity:list_processed_loa_requests"))
+        request.user = UserMainManagerFactory()
+        # when
+        response = list_processed_loa_requests(request)
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        rows = {row["pk"]: row for row in json_response_to_python(response)["data"]}
+        self.assertSetEqual(set(rows), {approved_loa.pk, denied_loa.pk})
+        self.assertIn("approved", rows[approved_loa.pk]["status_html"])
+        self.assertIn("denied", rows[denied_loa.pk]["status_html"])
+        self.assertIn("Not now", rows[denied_loa.pk]["status_html"])
+
+    def test_my_open_requests_data(self):
+        # given
+        user = UserMainRequestorFactory()
+        my_loa = LeaveOfAbsenceFactory(user=user)
+        LeaveOfAbsenceFactory(user=user, is_approved=True)
+        LeaveOfAbsenceFactory()
+        request = self.factory.get(reverse("inactivity:my_open_requests_data"))
+        request.user = user
+        # when
+        response = my_open_requests_data(request)
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        pks = {row["pk"] for row in json_response_to_python(response)["data"]}
+        self.assertSetEqual(pks, {my_loa.pk})
+
+    def test_my_completed_requests_data(self):
+        # given
+        user = UserMainRequestorFactory()
+        LeaveOfAbsenceFactory(user=user)
+        my_loa = LeaveOfAbsenceFactory(user=user, is_approved=True)
+        LeaveOfAbsenceFactory(is_approved=True)
+        request = self.factory.get(reverse("inactivity:my_completed_requests_data"))
+        request.user = user
+        # when
+        response = my_completed_requests_data(request)
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        pks = {row["pk"] for row in json_response_to_python(response)["data"]}
+        self.assertSetEqual(pks, {my_loa.pk})
+
+    def test_should_escape_user_content_in_loa_requests(self):
+        # given
+        user = UserMainRequestorFactory()
+        character = user.profile.main_character
+        character.corporation_name = "<b>corporation</b>"
+        character.save()
+        LeaveOfAbsenceFactory(user=user, notes="<script>alert(1)</script>")
+        request = self.factory.get(reverse("inactivity:list_pending_loa_requests"))
+        request.user = UserMainManagerFactory()
+        # when
+        response = list_pending_loa_requests(request)
+        # then
+        row = json_response_to_python(response)["data"][0]
+        self.assertEqual(row["notes"], "&lt;script&gt;alert(1)&lt;/script&gt;")
+        self.assertEqual(row["requestor_corporation"], "&lt;b&gt;corporation&lt;/b&gt;")
 
     def test_should_open_deny_page(self):
         # given
