@@ -74,7 +74,7 @@ class InactivityPingConfigQueryset(models.QuerySet):
     """Queryset for inactivity policies."""
 
     def relevant_for_user(self, user: User):
-        """Webhooks that are relevant for the given user."""
+        """Return policies that are relevant for the given user."""
         pks = {config.pk for config in self.all() if config.is_applicable_to(user)}
         return self.filter(pk__in=pks)
 
@@ -92,7 +92,7 @@ class WebhookQueryset(models.QuerySet):
     """Queryset for webhooks."""
 
     def relevant_for_user(self, user: User):
-        """Webhooks that are relevant for the given user."""
+        """Return webhooks that are relevant for the given user."""
         from inactivity.models import InactivityPingConfig
 
         configs = list(InactivityPingConfig.objects.relevant_for_user(user))
