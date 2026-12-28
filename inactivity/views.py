@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.translation import gettext_lazy as _
 
 from allianceauth.notifications import notify
@@ -251,12 +251,12 @@ def inactive_users_data(request: HttpRequest) -> JsonResponse:
                 ),
                 "sort": obj.last_login_at.isoformat() if obj.last_login_at else None,
             },
-            "policy": obj.config.name,
+            "policy": escape(obj.config.name),
             "notified_at": {
                 "display": humanize.naturaltime(obj.timestamp),
                 "sort": obj.timestamp.isoformat(),
             },
-            "corporation_name": (
+            "corporation_name": escape(
                 user_obj.character.corporation_name if user_obj.character else ""
             ),
         }

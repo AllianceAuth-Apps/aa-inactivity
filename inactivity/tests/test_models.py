@@ -113,6 +113,21 @@ class TestLeaveOfAbsence(NoSocketsTestCase):
         # then
         self.assertEqual(obj.created_at, my_dt)
 
+    def test_should_escape_user_content_in_output(self):
+        # given
+        user = UserMainRequestorFactory()
+        character = user.profile.main_character
+        character.corporation_name = "<b>corporation</b>"
+        character.save()
+        loa = LeaveOfAbsenceFactory(user=user, notes="<script>alert(1)</script>")
+        # when
+        result = loa.to_output_dict()
+        # then
+        self.assertEqual(result["notes"], "&lt;script&gt;alert(1)&lt;/script&gt;")
+        self.assertEqual(
+            result["requestor_corporation"], "&lt;b&gt;corporation&lt;/b&gt;"
+        )
+
 
 @patch(TASKS_PATH + ".send_message_to_webhook", spec=True)
 class TestWebhook(NoSocketsTestCase):

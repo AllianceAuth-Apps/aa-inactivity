@@ -9,6 +9,7 @@ from django.utils.timezone import now
 from app_utils.testing import NoSocketsTestCase, json_response_to_python
 
 from inactivity.tests.factories import (
+    InactivityPingConfigFactory,
     InactivityPingFactory,
     LeaveOfAbsenceFactory,
     UserMainManagerFactory,
@@ -130,6 +131,23 @@ class TestViewsAreWorking(NoSocketsTestCase):
         data = json_response_to_python(response)
         pks = {row["pk"] for row in data["data"]}
         self.assertSetEqual(pks, {ping.pk})
+
+    def test_should_escape_names_in_inactive_users_data(self):
+        # given
+        user = UserMainRequestorFactory()
+        character = user.profile.main_character
+        character.corporation_name = "<b>corporation</b>"
+        character.save()
+        config = InactivityPingConfigFactory(name="<b>policy</b>")
+        InactivityPingFactory(user=user, config=config)
+        request = self.factory.get(reverse("inactivity:inactive_users_data"))
+        request.user = UserMainManagerFactory()
+        # when
+        response = inactive_users_data(request)
+        # then
+        row = json_response_to_python(response)["data"][0]
+        self.assertEqual(row["policy"], "&lt;b&gt;policy&lt;/b&gt;")
+        self.assertEqual(row["corporation_name"], "&lt;b&gt;corporation&lt;/b&gt;")
 
 
 @patch(MODULE_PATH + ".messages")

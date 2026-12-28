@@ -6,7 +6,7 @@ from multiselectfield.utils import get_max_length
 
 from django.contrib.auth.models import Group, User
 from django.db import models
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 
@@ -224,6 +224,7 @@ class LeaveOfAbsence(models.Model):
                     '<span class="text-success">{}</span>', status
                 )
 
+        # DataTables renders these values as HTML, so user content must be escaped
         result = {
             "approver": approver_display.name if approver_display else "",
             "approver_html": approver_display.html if approver_display else "",
@@ -233,10 +234,10 @@ class LeaveOfAbsence(models.Model):
             },
             "duration": duration,
             "end": self.end_text,
-            "notes": self.notes if self.notes else "-",
+            "notes": escape(self.notes) if self.notes else "-",
             "requestor": requestor_display.name,
             "requestor_html": requestor_display.html,
-            "requestor_corporation": requestor_corporation_name,
+            "requestor_corporation": escape(requestor_corporation_name),
             "pk": self.pk,
             "start": self.start,
             "status_html": status_html,
