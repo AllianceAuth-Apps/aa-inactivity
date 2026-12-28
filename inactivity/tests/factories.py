@@ -38,6 +38,9 @@ class BaseMetaFactory(Generic[T], factory.base.FactoryMetaClass):
 class UserMainRequestorFactory(UserMainFactory):
     """A normal user with access to this app."""
 
+    class Meta:
+        skip_postgeneration_save = True
+
     permissions__ = ["inactivity.basic_access", "memberaudit.basic_access"]
 
     @factory.post_generation
@@ -51,6 +54,9 @@ class UserMainRequestorFactory(UserMainFactory):
 
 class UserMainManagerFactory(UserMainFactory):
     """A user who can manage loa requests."""
+
+    class Meta:
+        skip_postgeneration_save = True
 
     permissions__ = ["inactivity.basic_access", "inactivity.manage_leave"]
 
@@ -92,6 +98,7 @@ class InactivityPingConfigFactory(
 ):
     class Meta:
         model = InactivityPingConfig
+        skip_postgeneration_save = True
 
     name = factory.Sequence(lambda n: f"Policy {n + 1}")
     days = 3
@@ -130,6 +137,7 @@ class WebhookFactory(
     class Meta:
         model = Webhook
         django_get_or_create = ("name", "url")
+        skip_postgeneration_save = True
 
     name = factory.Sequence(lambda n: f"Webhook {n + 1}")
     notification_types = [
