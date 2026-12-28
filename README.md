@@ -65,7 +65,7 @@ Add the following lines to your `local.py` to enable the periodic task:
 ```python
 CELERYBEAT_SCHEDULE["inactivity_check_inactivity"] = {
     "task": "inactivity.tasks.check_inactivity",
-    "schedule": crontab(minute=0, hour=0),
+    "schedule": 3600,
 }
 ```
 
