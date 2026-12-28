@@ -3,9 +3,10 @@
 from typing import NamedTuple
 
 from django.contrib.auth.models import User
+from django.utils.html import format_html
 
 from allianceauth.eveonline.models import EveCharacter
-from app_utils.views import bootstrap_icon_plus_name_html
+from app_utils.views import image_html
 
 
 class UserForDisplay(NamedTuple):
@@ -44,7 +45,11 @@ def user_for_display(user: User) -> UserForDisplay:
         name = character.character_name
         name_with_ticker = f"{name} [{character.corporation_ticker}]"
         icon_url = character.portrait_url()
-    html = bootstrap_icon_plus_name_html(icon_url, name_with_ticker, avatar=True)
+    html = format_html(
+        "{}&nbsp;&nbsp;&nbsp;{}",
+        image_html(icon_url, classes=["rounded-circle"], size=32),
+        name_with_ticker,
+    )
     return UserForDisplay(
         name_with_ticker=name_with_ticker,
         name=name,

@@ -275,16 +275,14 @@ def _add_common_context(context: dict | None = None) -> dict:
 def _make_action_button_html(
     label: str,
     url: str,
-    button_type: str = "default",
+    button_type: str = "secondary",
     tooltip: str = "",
-    disabled: bool = False,
 ) -> str:
     """Make HTML for an action button."""
     return format_html(
-        '<a href="{}" class="btn btn-{}"{}{}>{}</a>',
+        '<a href="{}" class="btn btn-{}"{}>{}</a>',
         url,
         button_type,
         format_html(' title="{}"', tooltip) if tooltip else "",
-        format_html(' disabled="disabled"') if disabled else "",
         label,
     )

@@ -5,17 +5,17 @@
 {% load django_bootstrap5 %}
 
 {% block details %}
-    <div class="card card-primary">
+    <div class="card">
         <div class="card-body" style="min-height: 100px;">
             <h5 class="card-title">Deny Request</h5>
             <form role="form" method="POST" action="{% url 'inactivity:deny_loa_request' loa_request.pk %}">
                 {% csrf_token %}
                 {% bootstrap_form form %}
                 <div class="d-flex justify-content-between">
-                    <a class="btn btn-secondary float-left" href="{% url 'inactivity:manage_requests' %}">
+                    <a class="btn btn-secondary" href="{% url 'inactivity:manage_requests' %}">
                         {% translate "Cancel" %}
                     </a>
-                    <button type="submit" class="btn btn-danger float-right">
+                    <button type="submit" class="btn btn-danger">
                         Deny
                     </button>
                 </div>

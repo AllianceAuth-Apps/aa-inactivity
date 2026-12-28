@@ -20,11 +20,11 @@
         </li>
     </ul>
 
-    <div class="card  card-tabs">
+    <div class="card card-tabs">
         <div class="card-body">
             <div class="tab-content">
 
-                <div role="tabcard" class="tab-pane active" id="tab-inactive-users">
+                <div role="tabpanel" class="tab-pane active" id="tab-inactive-users">
                     <div class="table-responsive">
                         <table id="table-inactive-users" style="width: 100%;" class="table table-striped">
                             <thead>
@@ -128,7 +128,6 @@
 
 {% block extra_css %}
     {% include 'bundles/datatables-css-bs5.html' %}
-    <link rel="stylesheet" href="{% static 'inactivity/css/aa-bootstrap-fix.min.css' %}" type="text/css">
     <link rel="stylesheet" href="{% static 'inactivity/css/inactivity.css' %}" type="text/css">
 {% endblock %}
 
