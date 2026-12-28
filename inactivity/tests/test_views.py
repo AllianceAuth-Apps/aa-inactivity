@@ -199,6 +199,16 @@ class TestViewsAreWorking(NoSocketsTestCase):
         pks = {row["pk"] for row in data["data"]}
         self.assertSetEqual(pks, {ping.pk})
 
+    def test_normal_users_can_not_see_inactive_users(self):
+        # given
+        self.client.force_login(UserMainRequestorFactory())
+        for view in ["inactivity:inactive_users", "inactivity:inactive_users_data"]:
+            with self.subTest(view=view):
+                # when
+                response = self.client.get(reverse(view))
+                # then
+                self.assertEqual(response.status_code, HTTPStatus.FOUND)
+
     def test_should_escape_names_in_inactive_users_data(self):
         # given
         user = UserMainRequestorFactory()

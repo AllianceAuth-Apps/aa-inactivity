@@ -244,7 +244,7 @@ def deny_loa_request(request: HttpRequest, loa_request_pk: int):
 
 
 @login_required
-@permission_required("inactivity.basic_access")
+@permission_required("inactivity.manage_leave")
 def inactive_users(request: HttpRequest):
     """Render view showing inactive users."""
     has_policies = InactivityPingConfig.objects.exists()
@@ -255,7 +255,7 @@ def inactive_users(request: HttpRequest):
 
 
 @login_required
-@permission_required("inactivity.basic_access")
+@permission_required("inactivity.manage_leave")
 def inactive_users_data(request: HttpRequest) -> JsonResponse:
     """Return response with data for rendering the inactive users dataTable."""
     data = []
