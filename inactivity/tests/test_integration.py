@@ -82,6 +82,21 @@ class TestFrontend(NoSocketsTestCase):
         self.assertTrue(mock_messages.info.called)
         self.assertFalse(mock_send.called)
 
+    def test_should_escape_mentions_in_webhook_messages(self, mock_messages, mock_send):
+        # given
+        WebhookFactory()
+        self.client.force_login(UserMainRequestorFactory())
+        start = now().date() + dt.timedelta(days=3)
+        # when
+        self.client.post(
+            "/inactivity/loa_requests/create",
+            data={"start": start, "notes": "@everyone"},
+        )
+        # then
+        content = mock_send.call_args.kwargs["content"]
+        self.assertIn("everyone", content)
+        self.assertNotIn("@everyone", content)
+
     def test_should_approve_request_and_notify(self, mock_messages, mock_send):
         # given
         WebhookFactory()

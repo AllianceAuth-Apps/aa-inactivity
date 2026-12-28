@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from discord.utils import escape_mentions
+
 from django.contrib.auth.models import User
 from django.db import models
 from django.db.models import Case, Q, Value, When
@@ -94,8 +96,10 @@ class WebhookManagerBase(models.Manager):
             .filter(is_active=True)
             .filter_notification_type(notif_type)
         )
+        # The message includes user input, which must not ping anyone
+        safe_message = escape_mentions(message)
         for webhook in webhooks:
-            webhook.send_message(message)
+            webhook.send_message(safe_message)
 
 
 WebhookManager = WebhookManagerBase.from_queryset(WebhookQueryset)
