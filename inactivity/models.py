@@ -116,6 +116,7 @@ class LeaveOfAbsence(models.Model):
         PENDING = "pending"
         APPROVED = "approved"
         DENIED = "denied"
+        EXPIRED = "expired"
 
     approver = models.ForeignKey(
         User, on_delete=models.SET_NULL, blank=True, null=True, related_name="+"

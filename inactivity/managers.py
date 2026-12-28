@@ -10,7 +10,7 @@ from discord.utils import escape_mentions
 from django.contrib.auth.models import User
 from django.db import models
 from django.db.models import Case, Q, Value, When
-from django.utils.timezone import now
+from django.utils.timezone import localdate
 
 if TYPE_CHECKING:
     from inactivity.models import LeaveOfAbsence, Webhook
@@ -21,7 +21,11 @@ class LeaveOfAbsenceQuerySet(models.QuerySet):
 
     def filter_pending(self):
         """Filter all pending requests."""
-        return self.filter(Q(end=None) | Q(end__gt=now()), Q(approver=None))
+        return self.filter(Q(end=None) | Q(end__gte=localdate()), Q(approver=None))
+
+    def filter_closed(self):
+        """Filter all requests that were processed or have expired."""
+        return self.filter(Q(approver__isnull=False) | Q(end__lt=localdate()))
 
     def filter_processed(self):
         """Filter all processed requests."""
@@ -33,11 +37,18 @@ class LeaveOfAbsenceQuerySet(models.QuerySet):
 
     def annotate_status(self):
         """Add status annotations."""
+        from .models import LeaveOfAbsence
+
         return self.annotate(
             status=Case(
-                When(approver__isnull=True, then=Value(self.model.Status.PENDING)),
-                When(reason__isnull=False, then=Value(self.model.Status.DENIED)),
-                default=Value(self.model.Status.APPROVED),
+                When(
+                    approver__isnull=True,
+                    end__lt=localdate(),
+                    then=Value(LeaveOfAbsence.Status.EXPIRED),
+                ),
+                When(approver__isnull=True, then=Value(LeaveOfAbsence.Status.PENDING)),
+                When(reason__isnull=False, then=Value(LeaveOfAbsence.Status.DENIED)),
+                default=Value(LeaveOfAbsence.Status.APPROVED),
             )
         )
 

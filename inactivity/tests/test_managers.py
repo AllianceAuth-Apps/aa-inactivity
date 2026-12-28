@@ -1,4 +1,7 @@
+import datetime as dt
 from unittest.mock import patch
+
+from django.utils.timezone import localdate
 
 from app_utils.testdata_factories import GroupFactory
 from app_utils.testing import NoSocketsTestCase
@@ -33,6 +36,38 @@ class TestLeaveOfAbsenceManager(NoSocketsTestCase):
         self.assertEqual(result[pending.pk].status, LeaveOfAbsence.Status.PENDING)
         self.assertEqual(result[approved.pk].status, LeaveOfAbsence.Status.APPROVED)
         self.assertEqual(result[denied.pk].status, LeaveOfAbsence.Status.DENIED)
+
+    def test_should_be_either_pending_or_closed(self):
+        # given
+        status = LeaveOfAbsence.Status
+        cases = [
+            # name, end in days from today, factory params, expected status
+            ("open end", None, {}, status.PENDING),
+            ("ends tomorrow", 1, {}, status.PENDING),
+            ("last day", 0, {}, status.PENDING),
+            ("ended yesterday", -1, {}, status.EXPIRED),
+            ("approved, not over yet", 1, {"is_approved": True}, status.APPROVED),
+            ("approved, open end", None, {"is_approved": True}, status.APPROVED),
+            ("approved, is over", -1, {"is_approved": True}, status.APPROVED),
+            ("denied, not over yet", 1, {"is_denied": True}, status.DENIED),
+            ("denied, is over", -1, {"is_denied": True}, status.DENIED),
+        ]
+        for name, end, params, expected in cases:
+            with self.subTest(name):
+                obj = LeaveOfAbsenceFactory(
+                    start=localdate() - dt.timedelta(days=7),
+                    end=None if end is None else localdate() + dt.timedelta(days=end),
+                    **params,
+                )
+                objects = LeaveOfAbsence.objects
+                # when
+                got = objects.annotate_status().get(pk=obj.pk).status
+                is_pending = objects.filter_pending().filter(pk=obj.pk).exists()
+                is_closed = objects.filter_closed().filter(pk=obj.pk).exists()
+                # then
+                self.assertEqual(got, expected)
+                self.assertEqual(is_pending, expected == status.PENDING)
+                self.assertEqual(is_closed, expected != status.PENDING)
 
 
 class TestInactivityPingConfigManager(NoSocketsTestCase):

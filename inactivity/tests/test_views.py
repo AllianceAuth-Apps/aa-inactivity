@@ -103,6 +103,9 @@ class TestViewsAreWorking(NoSocketsTestCase):
         LeaveOfAbsenceFactory()
         approved_loa = LeaveOfAbsenceFactory(is_approved=True)
         denied_loa = LeaveOfAbsenceFactory(is_denied=True, reason="Not now")
+        expired_loa = LeaveOfAbsenceFactory(
+            start=now() - dt.timedelta(days=5), end=now() - dt.timedelta(days=2)
+        )
         request = self.factory.get(reverse("inactivity:list_processed_loa_requests"))
         request.user = UserMainManagerFactory()
         # when
@@ -110,10 +113,11 @@ class TestViewsAreWorking(NoSocketsTestCase):
         # then
         self.assertEqual(response.status_code, HTTPStatus.OK)
         rows = {row["pk"]: row for row in json_response_to_python(response)["data"]}
-        self.assertSetEqual(set(rows), {approved_loa.pk, denied_loa.pk})
+        self.assertSetEqual(set(rows), {approved_loa.pk, denied_loa.pk, expired_loa.pk})
         self.assertIn("approved", rows[approved_loa.pk]["status_html"])
         self.assertIn("denied", rows[denied_loa.pk]["status_html"])
         self.assertIn("Not now", rows[denied_loa.pk]["status_html"])
+        self.assertIn("expired", rows[expired_loa.pk]["status_html"])
 
     def test_my_open_requests_data(self):
         # given
@@ -135,6 +139,11 @@ class TestViewsAreWorking(NoSocketsTestCase):
         user = UserMainRequestorFactory()
         LeaveOfAbsenceFactory(user=user)
         my_loa = LeaveOfAbsenceFactory(user=user, is_approved=True)
+        my_expired_loa = LeaveOfAbsenceFactory(
+            user=user,
+            start=now() - dt.timedelta(days=5),
+            end=now() - dt.timedelta(days=2),
+        )
         LeaveOfAbsenceFactory(is_approved=True)
         request = self.factory.get(reverse("inactivity:my_completed_requests_data"))
         request.user = user
@@ -143,7 +152,7 @@ class TestViewsAreWorking(NoSocketsTestCase):
         # then
         self.assertEqual(response.status_code, HTTPStatus.OK)
         pks = {row["pk"] for row in json_response_to_python(response)["data"]}
-        self.assertSetEqual(pks, {my_loa.pk})
+        self.assertSetEqual(pks, {my_loa.pk, my_expired_loa.pk})
 
     def test_should_escape_user_content_in_loa_requests(self):
         # given

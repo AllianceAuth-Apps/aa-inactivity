@@ -70,7 +70,7 @@ def my_completed_requests_data(request: HttpRequest) -> JsonResponse:
     """Render data view showing completed loa requests for current user."""
     data = []
     for loa_request in (
-        LeaveOfAbsence.objects.filter_processed()
+        LeaveOfAbsence.objects.filter_closed()
         .filter(user=request.user)
         .annotate_status()
     ):
@@ -166,7 +166,7 @@ def list_pending_loa_requests(request: HttpRequest):
 def list_processed_loa_requests(request: HttpRequest) -> JsonResponse:
     """Render list view for processed loa requests."""
     data = []
-    for loa_request in LeaveOfAbsence.objects.filter_processed().annotate_status():
+    for loa_request in LeaveOfAbsence.objects.filter_closed().annotate_status():
         row = _make_loa_row(loa_request)
         row["actions"] = ""
         data.append(row)
@@ -330,6 +330,8 @@ def _make_loa_row(loa_request: LeaveOfAbsence) -> dict:
                 f"Reason: {loa_request.reason}",
                 status,
             )
+        elif status == LeaveOfAbsence.Status.EXPIRED:
+            status_html = format_html('<span class="text-secondary">{}</span>', status)
         else:
             status_html = format_html('<span class="text-success">{}</span>', status)
 
