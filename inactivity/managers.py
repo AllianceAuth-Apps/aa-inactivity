@@ -52,6 +52,12 @@ class LeaveOfAbsenceQuerySet(models.QuerySet):
             )
         )
 
+    def select_related_for_display(self):
+        """Load the related objects needed for showing users with one query."""
+        return self.select_related(
+            "user__profile__main_character", "approver__profile__main_character"
+        )
+
 
 class LeaveOfAbsenceManagerBase(models.Manager):
     """Base manager for leave of absence requests."""

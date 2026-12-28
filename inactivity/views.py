@@ -47,8 +47,10 @@ def my_requests(request: HttpRequest):
 def my_open_requests_data(request: HttpRequest):
     """Render data view showing open loa requests for current user."""
     data = []
-    for loa_request in LeaveOfAbsence.objects.filter_pending().filter(
-        user=request.user
+    for loa_request in (
+        LeaveOfAbsence.objects.filter_pending()
+        .filter(user=request.user)
+        .select_related_for_display()
     ):
         row = _make_loa_row(loa_request)
         actions = _make_action_form_html(
@@ -73,6 +75,7 @@ def my_completed_requests_data(request: HttpRequest) -> JsonResponse:
         LeaveOfAbsence.objects.filter_closed()
         .filter(user=request.user)
         .annotate_status()
+        .select_related_for_display()
     ):
         row = _make_loa_row(loa_request)
         data.append(row)
@@ -137,7 +140,8 @@ def manage_requests(request: HttpRequest):
 def list_pending_loa_requests(request: HttpRequest):
     """Render list view returning all pending loa requests."""
     data = []
-    for loa_request in LeaveOfAbsence.objects.filter_pending():
+    pending_requests = LeaveOfAbsence.objects.filter_pending()
+    for loa_request in pending_requests.select_related_for_display():
         row = _make_loa_row(loa_request)
         actions = [
             _make_action_form_html(
@@ -166,7 +170,11 @@ def list_pending_loa_requests(request: HttpRequest):
 def list_processed_loa_requests(request: HttpRequest) -> JsonResponse:
     """Render list view for processed loa requests."""
     data = []
-    for loa_request in LeaveOfAbsence.objects.filter_closed().annotate_status():
+    for loa_request in (
+        LeaveOfAbsence.objects.filter_closed()
+        .annotate_status()
+        .select_related_for_display()
+    ):
         row = _make_loa_row(loa_request)
         row["actions"] = ""
         data.append(row)
@@ -259,7 +267,9 @@ def inactive_users(request: HttpRequest):
 def inactive_users_data(request: HttpRequest) -> JsonResponse:
     """Return response with data for rendering the inactive users dataTable."""
     data = []
-    for obj in InactivityPing.objects.all():
+    for obj in InactivityPing.objects.select_related(
+        "config", "user__profile__main_character"
+    ):
         obj: InactivityPing
         user_obj = user_for_display(obj.user)
         row = {
