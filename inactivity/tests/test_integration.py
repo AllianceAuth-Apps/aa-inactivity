@@ -82,6 +82,21 @@ class TestFrontend(NoSocketsTestCase):
         self.assertTrue(mock_messages.info.called)
         self.assertFalse(mock_send.called)
 
+    def test_should_escape_mentions_in_webhook_messages(self, mock_messages, mock_send):
+        # given
+        WebhookFactory()
+        self.client.force_login(UserMainRequestorFactory())
+        start = now().date() + dt.timedelta(days=3)
+        # when
+        self.client.post(
+            "/inactivity/loa_requests/create",
+            data={"start": start, "notes": "@everyone"},
+        )
+        # then
+        content = mock_send.call_args.kwargs["content"]
+        self.assertIn("everyone", content)
+        self.assertNotIn("@everyone", content)
+
     def test_should_approve_request_and_notify(self, mock_messages, mock_send):
         # given
         WebhookFactory()
@@ -89,7 +104,7 @@ class TestFrontend(NoSocketsTestCase):
         user = UserMainManagerFactory()
         self.client.force_login(user)
         # when
-        response = self.client.get(f"/inactivity/loa_requests/{loa.pk}/approve")
+        response = self.client.post(f"/inactivity/loa_requests/{loa.pk}/approve")
         # then
         self.assertEqual(response.status_code, HTTPStatus.FOUND)
         self.assertEqual(response.url, "/inactivity/manage_requests")
@@ -97,6 +112,30 @@ class TestFrontend(NoSocketsTestCase):
         self.assertEqual(loa.approver, user)
         self.assertTrue(mock_messages.success.called)
         self.assertTrue(mock_send)
+
+    def test_should_cancel_request(self, mock_messages, mock_send):
+        # given
+        loa = LeaveOfAbsenceFactory()
+        self.client.force_login(loa.user)
+        # when
+        response = self.client.post(f"/inactivity/loa_requests/{loa.pk}/cancel")
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        self.assertEqual(response.url, "/inactivity/")
+        self.assertFalse(LeaveOfAbsence.objects.filter(pk=loa.pk).exists())
+        self.assertTrue(mock_messages.info.called)
+
+    def test_should_not_cancel_processed_request(self, mock_messages, mock_send):
+        # given
+        loa = LeaveOfAbsenceFactory(is_approved=True)
+        self.client.force_login(loa.user)
+        # when
+        response = self.client.post(f"/inactivity/loa_requests/{loa.pk}/cancel")
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        self.assertEqual(response.url, "/inactivity/")
+        self.assertTrue(LeaveOfAbsence.objects.filter(pk=loa.pk).exists())
+        self.assertTrue(mock_messages.warning.called)
 
     def test_manager_can_reject_a_request(self, mock_messages, mock_send):
         # given
@@ -115,6 +154,48 @@ class TestFrontend(NoSocketsTestCase):
         self.assertTrue(loa.reason)
         self.assertEqual(response.status_code, HTTPStatus.FOUND)
         self.assertEqual(response.url, "/inactivity/manage_requests")
+
+    def test_should_not_approve_processed_request(self, mock_messages, mock_send):
+        # given
+        WebhookFactory()
+        loa = LeaveOfAbsenceFactory(is_denied=True, reason="Not now")
+        self.client.force_login(UserMainManagerFactory())
+        # when
+        response = self.client.post(f"/inactivity/loa_requests/{loa.pk}/approve")
+        # then
+        self.assertEqual(response.url, "/inactivity/manage_requests")
+        approver = loa.approver
+        loa.refresh_from_db()
+        self.assertEqual(loa.approver, approver)
+        self.assertEqual(loa.reason, "Not now")
+        self.assertTrue(mock_messages.warning.called)
+        self.assertFalse(mock_send.called)
+
+    def test_should_not_deny_processed_request(self, mock_messages, mock_send):
+        # given
+        loa = LeaveOfAbsenceFactory(is_approved=True)
+        self.client.force_login(UserMainManagerFactory())
+        # when
+        response = self.client.post(
+            f"/inactivity/loa_requests/{loa.pk}/reject", data={"reason": "Not now"}
+        )
+        # then
+        self.assertEqual(response.url, "/inactivity/manage_requests")
+        approver = loa.approver
+        loa.refresh_from_db()
+        self.assertEqual(loa.approver, approver)
+        self.assertIsNone(loa.reason)
+        self.assertTrue(mock_messages.warning.called)
+
+    def test_should_clear_old_reason_when_approving(self, mock_messages, mock_send):
+        # given
+        loa = LeaveOfAbsenceFactory(approver=None, reason="Not now")
+        self.client.force_login(UserMainManagerFactory())
+        # when
+        self.client.post(f"/inactivity/loa_requests/{loa.pk}/approve")
+        # then
+        loa.refresh_from_db()
+        self.assertIsNone(loa.reason)
 
 
 @override_settings(CELERY_ALWAYS_EAGER=True, CELERY_EAGER_PROPAGATES_EXCEPTIONS=True)

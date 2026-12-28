@@ -1,12 +1,10 @@
 """Models for Inactivity."""
 
-import humanize
 from multiselectfield import MultiSelectField
 from multiselectfield.utils import get_max_length
 
 from django.contrib.auth.models import Group, User
 from django.db import models
-from django.utils.html import format_html
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 
@@ -118,6 +116,7 @@ class LeaveOfAbsence(models.Model):
         PENDING = "pending"
         APPROVED = "approved"
         DENIED = "denied"
+        EXPIRED = "expired"
 
     approver = models.ForeignKey(
         User, on_delete=models.SET_NULL, blank=True, null=True, related_name="+"
@@ -192,56 +191,6 @@ class LeaveOfAbsence(models.Model):
         """Name of the requestor."""
         requestor = user_for_display(self.user)
         return requestor.name_with_ticker
-
-    def to_output_dict(self) -> dict:
-        """Convert object to an output dictionary."""
-        requestor_display = user_for_display(self.user)
-        requestor_corporation_name = (
-            requestor_display.character.corporation_name
-            if requestor_display.character
-            else ""
-        )
-        approver_display = user_for_display(self.approver) if self.approver else None
-        duration = (
-            humanize.naturaldelta(self.end - self.start) if self.end else _("open end")
-        )
-        created_at_display = (
-            humanize.naturaltime(self.created_at) if self.created_at else "?"
-        )
-        try:
-            status = self.status  # type: ignore
-        except AttributeError:
-            status_html = ""
-        else:
-            if status == self.Status.DENIED:
-                status_html = format_html(
-                    '<span class="text-danger text-underline-dotted" title="{}">{}</span>',
-                    f"Reason: {self.reason}",
-                    status,
-                )
-            else:
-                status_html = format_html(
-                    '<span class="text-success">{}</span>', status
-                )
-
-        result = {
-            "approver": approver_display.name if approver_display else "",
-            "approver_html": approver_display.html if approver_display else "",
-            "created_at": {
-                "display": created_at_display,
-                "sort": self.created_at.isoformat() if self.created_at else "",
-            },
-            "duration": duration,
-            "end": self.end_text,
-            "notes": self.notes if self.notes else "-",
-            "requestor": requestor_display.name,
-            "requestor_html": requestor_display.html,
-            "requestor_corporation": requestor_corporation_name,
-            "pk": self.pk,
-            "start": self.start,
-            "status_html": status_html,
-        }
-        return result
 
 
 class Webhook(models.Model):

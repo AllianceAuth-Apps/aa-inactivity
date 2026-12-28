@@ -23,18 +23,6 @@ class BaseMetaFactory(Generic[T], factory.base.FactoryMetaClass):
         return super().__call__(*args, **kwargs)
 
 
-# class ResponseFactory(factory.Factory):
-#     class Meta:
-#         model = requests.Response
-
-#     @factory.post_generation
-#     def default_auth_group(self, create, extracted, **kwargs):
-#         if not create:
-#             return
-#         self.status_code = 200
-#         self.url = factory.Faker("url")
-
-
 class UserMainRequestorFactory(UserMainFactory):
     """A normal user with access to this app."""
 
