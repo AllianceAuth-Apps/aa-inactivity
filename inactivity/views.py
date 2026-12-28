@@ -57,6 +57,7 @@ def my_open_requests_data(request: HttpRequest):
             url=reverse("inactivity:cancel_loa_request", args=[loa_request.pk]),
             button_type="danger",
             tooltip="Cancel this request",
+            icon="fa-solid fa-xmark",
         )
         row["actions"] = actions
         data.append(row)
@@ -145,12 +146,14 @@ def list_pending_loa_requests(request: HttpRequest):
                 url=reverse("inactivity:approve_loa_request", args=[loa_request.pk]),
                 button_type="success",
                 tooltip=_("Approve this request"),
+                icon="fa-solid fa-check",
             ),
-            _make_action_button_html(
+            _make_action_link_html(
                 label=_("Deny"),
                 url=reverse("inactivity:deny_loa_request", args=[loa_request.pk]),
                 button_type="danger",
                 tooltip=_("Deny this request"),
+                icon="fa-solid fa-xmark",
             ),
         ]
         row["actions"] = " ".join(actions)
@@ -349,28 +352,40 @@ def _make_loa_row(loa_request: LeaveOfAbsence) -> dict:
     }
 
 
-def _make_action_button_html(
-    label: str,
-    url: str,
-    button_type: str = "secondary",
-    tooltip: str = "",
+def _make_action_link_html(
+    *, label: str, url: str, button_type: str, tooltip: str, icon: str = ""
 ) -> str:
-    """Make HTML for an action button."""
-    return format_html(
-        '<a href="{}" class="btn btn-{}"{}>{}</a>',
-        url,
-        button_type,
-        format_html(' title="{}"', tooltip) if tooltip else "",
-        label,
+    """Make HTML for an action button that opens another page."""
+    return render_to_string(
+        "inactivity/partials/action_link.html",
+        {
+            "label": label,
+            "url": url,
+            "button_type": button_type,
+            "tooltip": tooltip,
+            "icon": icon,
+        },
     )
 
 
 def _make_action_form_html(
-    request: HttpRequest, label: str, url: str, button_type: str, tooltip: str
+    request: HttpRequest,
+    *,
+    label: str,
+    url: str,
+    button_type: str,
+    tooltip: str,
+    icon: str = "",
 ) -> str:
     """Make HTML for an action button that changes data and therefore needs a POST."""
     return render_to_string(
         "inactivity/partials/action_form.html",
-        {"label": label, "url": url, "button_type": button_type, "tooltip": tooltip},
+        {
+            "label": label,
+            "url": url,
+            "button_type": button_type,
+            "tooltip": tooltip,
+            "icon": icon,
+        },
         request=request,
     )

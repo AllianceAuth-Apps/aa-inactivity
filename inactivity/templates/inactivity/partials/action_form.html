@@ -1,4 +1,7 @@
 <form method="post" action="{{ url }}" class="d-inline">
     {% csrf_token %}
-    <button type="submit" class="btn btn-{{ button_type }}" title="{{ tooltip }}">{{ label }}</button>
+    <button type="submit" class="btn btn-{{ button_type }}" title="{{ tooltip }}">
+        {% if icon %}<i class="{{ icon }} me-1" aria-hidden="true"></i>{% endif %}
+        {{ label }}
+    </button>
 </form>
