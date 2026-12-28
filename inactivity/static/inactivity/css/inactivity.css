@@ -15,3 +15,8 @@ table > tbody > tr > td {
   text-decoration-line: underline;
   text-decoration-style: dotted;
 }
+
+/* Without this, browsers ignore portraits when sizing columns and names overlap */
+td img {
+  max-width: none;
+}
