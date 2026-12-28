@@ -161,6 +161,28 @@ class TestSendInactivityPing(NoSocketsTestCase):
             InactivityPing.objects.filter(user=user, config=config).exists()
         )
 
+    def test_should_not_ping_again_when_already_pinged(
+        self, mock_notify_user, mock_send_message_to_webhook
+    ):
+        # given
+        config = InactivityPingConfigFactory()
+        user = UserMainRequestorFactory()
+        WebhookFactory(
+            ping_configs=[config],
+            notification_types=[Webhook.NotificationType.INACTIVE_USER],
+        )
+        InactivityPingFactory(user=user, config=config)
+
+        # when
+        tasks.send_inactivity_ping(user_pk=user.pk, config_pk=config.pk)
+
+        # then
+        self.assertFalse(mock_notify_user.called)
+        self.assertFalse(mock_send_message_to_webhook.called)
+        self.assertEqual(
+            InactivityPing.objects.filter(user=user, config=config).count(), 1
+        )
+
 
 @patch(TASKS_PATH + ".send_inactivity_ping", spec=True)
 class TestCheckInactivityForUser(NoSocketsTestCase):
