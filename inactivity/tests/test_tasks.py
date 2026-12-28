@@ -3,6 +3,7 @@ from http import HTTPStatus
 from unittest.mock import patch
 
 import discord
+import requests
 from celery.exceptions import Retry as CeleryRetry
 
 from django.utils.timezone import localdate, now
@@ -638,6 +639,18 @@ class TestSendMessageToWebhook(NoSocketsTestCase):
         # then
         self.assertTrue(mock_send.called)
 
+    def test_should_use_lock_that_expires(self, mock_send, mock_cache_lock):
+        # given
+        webhook = WebhookFactory()
+
+        # when
+        tasks.send_message_to_webhook(webhook.pk, "dummy")
+
+        # then
+        self.assertEqual(
+            mock_cache_lock.call_args.kwargs.get("timeout"), tasks.LOCK_TIMEOUT
+        )
+
     def test_retry_when_rate_limited(self, mock_send, mock_cache_lock):
         # given
         response = FakeResponse(
@@ -666,3 +679,19 @@ class TestSendMessageToWebhook(NoSocketsTestCase):
         # when/then
         with self.assertRaises(discord.HTTPException):
             tasks.send_message_to_webhook(webhook.pk, "dummy")
+
+
+class TestModifiedSession(NoSocketsTestCase):
+    @patch(TASKS_PATH + ".cache.lock")
+    @patch(TASKS_PATH + ".requests.Session.send", spec=True)
+    def test_should_send_messages_with_timeout(self, mock_send, _):
+        # given
+        mock_send.return_value = requests.Response()
+        mock_send.return_value.status_code = HTTPStatus.NO_CONTENT
+        webhook = WebhookFactory()
+
+        # when
+        tasks.send_message_to_webhook(webhook.pk, "dummy")
+
+        # then
+        self.assertEqual(mock_send.call_args.kwargs["timeout"], tasks.REQUEST_TIMEOUT)

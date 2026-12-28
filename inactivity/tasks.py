@@ -27,15 +27,23 @@ from inactivity.models import InactivityPing, InactivityPingConfig, Webhook
 
 logger = get_extension_logger(__name__)
 
+REQUEST_TIMEOUT = 30
+"""Timeout in seconds for requests to a webhook."""
+
+LOCK_TIMEOUT = 300
+"""Time in seconds after which a webhook lock expires,
+so that a dead worker can not block a webhook forever.
+"""
+
 
 class ModifiedSession(requests.Session):
     """Modified requests session for adding a timeout
     when sending message to a Webhook.
     """
 
-    def post(self, *args, **kwargs) -> requests.Response:
-        """Send a POST request with a timeout."""
-        return super().post(*args, timeout=30, **kwargs)
+    def request(self, *args, **kwargs) -> requests.Response:
+        """Send a request with a timeout."""
+        return super().request(*args, timeout=REQUEST_TIMEOUT, **kwargs)
 
 
 @shared_task
@@ -182,7 +190,9 @@ def send_message_to_webhook(self: Task, webhook_pk: int, content: str):
     with ModifiedSession() as session:
         hook = discord.SyncWebhook.from_url(webhook.url, session=session)
         try:
-            with cache.lock(f"inactivity-lock-webhook-{webhook.pk}"):
+            with cache.lock(
+                f"inactivity-lock-webhook-{webhook.pk}", timeout=LOCK_TIMEOUT
+            ):
                 hook.send(content=content)
         except discord.HTTPException as exc:
             if exc.status == HTTPStatus.TOO_MANY_REQUESTS:
