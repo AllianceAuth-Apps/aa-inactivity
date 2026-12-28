@@ -1,4 +1,4 @@
-"""An app for monitoring game activity of members with Member Audit and Alliance Auth."""
+"""Keep track of inactive members and manage leaves of absence. Built for Alliance Auth."""
 
 __version__ = "3.1.0"
 
