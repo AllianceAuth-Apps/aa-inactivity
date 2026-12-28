@@ -24,14 +24,6 @@ class UserForDisplay(NamedTuple):
         return bool(self.character)
 
 
-def main_or_username(user: User) -> str:
-    """Safe way to get the main's character name or fallback to the username."""
-    try:
-        return user.profile.main_character.character_name
-    except AttributeError:
-        return user.username
-
-
 def user_for_display(user: User) -> UserForDisplay:
     """Prepare user for display.
 

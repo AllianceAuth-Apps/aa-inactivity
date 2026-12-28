@@ -79,7 +79,9 @@ class WebhookQueryset(models.QuerySet):
         from inactivity.models import InactivityPingConfig
 
         configs = list(InactivityPingConfig.objects.relevant_for_user(user))
-        return self.filter(Q(ping_configs__in=configs) | Q(ping_configs=None))
+        return self.filter(
+            Q(ping_configs__in=configs) | Q(ping_configs=None)
+        ).distinct()
 
     def filter_notification_type(self, notif_type: Webhook.NotificationType):
         """Return Queryset with a filter for a notification type."""

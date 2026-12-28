@@ -104,6 +104,25 @@ class TestSendInactivityPing(NoSocketsTestCase):
         }
         self.assertEqual(called_webhook_pks, {hook_1.pk, hook_2.pk, hook_3.pk})
 
+    def test_should_use_username_when_user_has_no_main(
+        self, mock_notify_user, mock_send_message_to_webhook
+    ):
+        # given
+        user = UserMainRequestorFactory()
+        CharacterFactory(user=user)
+        user.profile.main_character = None
+        user.profile.save()
+        config = InactivityPingConfigFactory()
+        WebhookFactory()
+
+        # when
+        tasks.send_inactivity_ping(user_pk=user.pk, config_pk=config.pk)
+
+        # then
+        self.assertTrue(mock_send_message_to_webhook.called)
+        content = mock_send_message_to_webhook.call_args.kwargs["kwargs"]["content"]
+        self.assertIn(user.username, content)
+
     def test_should_ping_user_only(
         self, mock_notify_user, mock_send_message_to_webhook
     ):

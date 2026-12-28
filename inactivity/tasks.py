@@ -139,16 +139,24 @@ def send_inactivity_ping(user_pk: int, config_pk: int):
         Q(ping_configs=config) | Q(ping_configs=None),
         Q(is_active=True),
     ).filter_notification_type(Webhook.NotificationType.INACTIVE_USER)
+    if INACTIVITY_NOTIFY_USER:
+        text = _(
+            "**%(user_name)s** has been inactive for **%(duration)s** "
+            "and has been notified according to **%(config_name)s** policy"
+        )
+    else:
+        text = _(
+            "**%(user_name)s** has been inactive for **%(duration)s** "
+            "according to **%(config_name)s** policy. "
+            "The user has not been notified."
+        )
     for webhook in relevant_webhooks:
         if last_login_at:
             duration = humanize.naturaldelta(now() - last_login_at)
         else:
             duration = "?"
-        message = _(
-            "**%(user_name)s** has been inactive for **%(duration)s** "
-            "and has been notified according to **%(config_name)s** policy"
-        ) % {
-            "user_name": user.profile.main_character.character_name,
+        message = text % {
+            "user_name": _main_or_username(user),
             "duration": duration,
             "config_name": config.name,
         }
@@ -156,6 +164,14 @@ def send_inactivity_ping(user_pk: int, config_pk: int):
             kwargs={"webhook_pk": webhook.pk, "content": message},
             priority=INACTIVITY_TASKS_DEFAULT_PRIORITY,
         )
+
+
+def _main_or_username(user: User) -> str:
+    """Return the name of the user's main character or the username if there is none."""
+    try:
+        return user.profile.main_character.character_name
+    except AttributeError:
+        return user.username
 
 
 @shared_task(bind=True, autoretry_for=(requests.Timeout,), retry_backoff=True)
