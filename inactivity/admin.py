@@ -20,7 +20,7 @@ class InactivityPingConfigAdmin(admin.ModelAdmin):
         return ", ".join(obj.groups.values_list("name", flat=True))
 
     def _states(self, obj):
-        return (", ".join(obj.states.values_list("name", flat=True)),)
+        return ", ".join(obj.states.values_list("name", flat=True))
 
 
 @admin.register(Webhook)
@@ -48,7 +48,7 @@ if settings.DEBUG:
             ("user", admin.RelatedOnlyFieldListFilter),
             ("config", admin.RelatedOnlyFieldListFilter),
         )
-        order = ["-timestamp"]
+        ordering = ("-timestamp",)
 
         def has_add_permission(self, request):
             return False
