@@ -62,24 +62,21 @@ def check_inactivity_for_user(user_pk: int):
     user = User.objects.get(pk=user_pk)
     today = localdate()
 
-    has_active_loa = user.leave_of_absence_requests.filter(
-        Q(start__lt=today), Q(end=None) | Q(end__gt=today), ~Q(approver=None)
+    approved_loas = user.leave_of_absence_requests.filter_approved()
+    has_active_loa = approved_loas.filter(
+        Q(start__lte=today), Q(end=None) | Q(end__gte=today)
     ).exists()
     if has_active_loa:
         return
 
-    last_loa = (
-        user.leave_of_absence_requests.filter(Q(end__lt=today), ~Q(approver=None))
-        .order_by("-end")
-        .first()
-    )
+    last_loa = approved_loas.filter(end__lt=today).order_by("-end").first()
     for config in InactivityPingConfig.objects.relevant_for_user(user):
         threshold_date = today - dt.timedelta(days=config.days)
         is_active = check_user_active(user=user, threshold_date=threshold_date)
         if is_active:
             InactivityPing.objects.filter(user__pk=user_pk, config=config).delete()
 
-        is_excused = last_loa and (not last_loa.end or threshold_date < last_loa.end)
+        is_excused = last_loa and threshold_date <= last_loa.end
         was_pinged = InactivityPing.objects.filter(
             user__pk=user_pk, config=config
         ).exists()

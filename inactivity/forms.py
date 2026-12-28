@@ -5,7 +5,7 @@ from typing import Any
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
-from django.utils.timezone import now
+from django.utils.timezone import localdate
 from django.utils.translation import gettext_lazy as _
 
 from inactivity.models import LeaveOfAbsence
@@ -29,7 +29,7 @@ class CreateRequestForm(forms.ModelForm):
         data = super().clean()
         start = data.get("start")
         end = data.get("end")
-        today = now().date()
+        today = localdate()
 
         if end and start and end < start:
             raise ValidationError({"end": _("End date must be after the start date.")})

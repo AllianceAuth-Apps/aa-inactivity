@@ -5,7 +5,7 @@ from unittest.mock import patch
 import discord
 from celery.exceptions import Retry as CeleryRetry
 
-from django.utils.timezone import now
+from django.utils.timezone import localdate, now
 
 from app_utils.testing import NoSocketsTestCase
 from memberaudit.tests.testdata.factories_2 import (
@@ -292,6 +292,106 @@ class TestCheckInactivityForUser(NoSocketsTestCase):
 
         # then
         self.assertTrue(mock_send_inactivity_ping.apply_async.called)
+
+    def test_should_ping_when_loa_was_denied(self, mock_send_inactivity_ping):
+        # given
+        InactivityPingConfigFactory(days=3)
+        last_login = now() - dt.timedelta(days=10)
+        today = now().date()
+        cases = [
+            ("current", today + dt.timedelta(days=7)),
+            ("recently ended", today - dt.timedelta(days=1)),
+        ]
+        for name, end in cases:
+            with self.subTest(loa=name):
+                mock_send_inactivity_ping.reset_mock()
+                user = UserMainRequestorFactory()
+                CharacterOnlineStatusFactory(
+                    character=CharacterFactory(user=user),
+                    last_login=last_login,
+                    last_logout=last_login + dt.timedelta(hours=4),
+                )
+                LeaveOfAbsenceFactory(
+                    user=user,
+                    start=today - dt.timedelta(days=8),
+                    end=end,
+                    is_denied=True,
+                )
+                # when
+                tasks.check_inactivity_for_user(user_pk=user.pk)
+                # then
+                self.assertTrue(mock_send_inactivity_ping.apply_async.called)
+
+    def test_should_respect_time_frame_of_approved_loas(
+        self, mock_send_inactivity_ping
+    ):
+        # given
+        InactivityPingConfigFactory(days=3)
+        last_login = now() - dt.timedelta(days=60)
+        today = localdate()
+        cases = [
+            # name, start and end of each loa in days from today, ping expected
+            ("starts tomorrow", [(1, 7)], True),
+            ("first day", [(0, 7)], False),
+            ("in the middle", [(-7, 7)], False),
+            ("last day", [(-7, 0)], False),
+            ("one day only", [(0, 0)], False),
+            ("open end, starts tomorrow", [(1, None)], True),
+            ("open end, first day", [(0, None)], False),
+            ("open end, started earlier", [(-7, None)], False),
+            ("first day of grace period", [(-14, -1)], False),
+            ("last day of grace period", [(-14, -3)], False),
+            ("grace period is over", [(-14, -4)], True),
+            ("grace period of the latest loa", [(-14, -2), (-40, -30)], False),
+            ("grace period before the next loa", [(-14, -2), (5, 7)], False),
+            ("between two loas", [(-14, -4), (1, 7)], True),
+        ]
+        for name, loas, expected in cases:
+            with self.subTest(name):
+                mock_send_inactivity_ping.reset_mock()
+                user = UserMainRequestorFactory()
+                CharacterOnlineStatusFactory(
+                    character=CharacterFactory(user=user),
+                    last_login=last_login,
+                    last_logout=last_login + dt.timedelta(hours=4),
+                )
+                for start, end in loas:
+                    LeaveOfAbsenceFactory(
+                        user=user,
+                        start=today + dt.timedelta(days=start),
+                        end=None if end is None else today + dt.timedelta(days=end),
+                        is_approved=True,
+                    )
+                # when
+                tasks.check_inactivity_for_user(user_pk=user.pk)
+                # then
+                self.assertEqual(mock_send_inactivity_ping.apply_async.called, expected)
+
+    def test_should_apply_grace_period_per_policy(self, mock_send_inactivity_ping):
+        # given
+        short_policy = InactivityPingConfigFactory(days=3)
+        InactivityPingConfigFactory(days=10)
+        last_login = now() - dt.timedelta(days=60)
+        user = UserMainRequestorFactory()
+        CharacterOnlineStatusFactory(
+            character=CharacterFactory(user=user),
+            last_login=last_login,
+            last_logout=last_login + dt.timedelta(hours=4),
+        )
+        LeaveOfAbsenceFactory(
+            user=user,
+            start=localdate() - dt.timedelta(days=14),
+            end=localdate() - dt.timedelta(days=5),
+            is_approved=True,
+        )
+        # when
+        tasks.check_inactivity_for_user(user_pk=user.pk)
+        # then
+        config_pks = [
+            call.kwargs["kwargs"]["config_pk"]
+            for call in mock_send_inactivity_ping.apply_async.call_args_list
+        ]
+        self.assertEqual(config_pks, [short_policy.pk])
 
 
 @patch(TASKS_PATH + ".check_inactivity_for_user", spec=True)

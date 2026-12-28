@@ -1,6 +1,7 @@
 import datetime as dt
+from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils.timezone import now
 
 from inactivity.forms import CreateRequestForm
@@ -51,6 +52,22 @@ class TestForms(TestCase):
         form = CreateRequestForm(data=form_data, user=user)
         # then
         self.assertFalse(form.is_valid())
+
+    @override_settings(TIME_ZONE="America/New_York")
+    def test_should_use_local_date_as_today(self):
+        # given
+        user = UserMainRequestorFactory()
+        my_now = dt.datetime(2026, 1, 10, 1, tzinfo=dt.timezone.utc)  # Jan 9 locally
+        cases = [(dt.date(2026, 1, 9), True), (dt.date(2026, 1, 8), False)]
+        for start, expected in cases:
+            with (
+                self.subTest(start=start),
+                patch("django.utils.timezone.now", return_value=my_now),
+            ):
+                # when
+                form = CreateRequestForm({"start": start, "notes": "dummy"}, user=user)
+                # then
+                self.assertEqual(form.is_valid(), expected)
 
 
 class TestFormsOverlapping(TestCase):

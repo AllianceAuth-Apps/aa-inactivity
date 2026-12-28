@@ -27,6 +27,10 @@ class LeaveOfAbsenceQuerySet(models.QuerySet):
         """Filter all processed requests."""
         return self.filter(approver__isnull=False)
 
+    def filter_approved(self):
+        """Filter all approved requests."""
+        return self.filter_processed().filter(reason__isnull=True)
+
     def annotate_status(self):
         """Add status annotations."""
         return self.annotate(
