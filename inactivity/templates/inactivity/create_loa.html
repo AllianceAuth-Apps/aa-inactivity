@@ -5,17 +5,16 @@
 {% load django_bootstrap5 %}
 
 {% block details %}
-    <div class="card card-primary">
+    <div class="card">
         <div class="card-body" style="min-height: 100px;">
-            <h5 class="card-title">Create Request</h5>
             <form role="form" method="POST" action="{% url 'inactivity:create_loa_request' %}">
                 {% csrf_token %}
                 {% bootstrap_form form %}
                 <div class="d-flex justify-content-between">
-                    <a class="btn btn-secondary float-left" href="{% url 'inactivity:my_requests' %}">
+                    <a class="btn btn-secondary" href="{% url 'inactivity:my_requests' %}">
                         {% translate "Cancel" %}
                     </a>
-                    <button type="submit" class="btn btn-primary float-right">
+                    <button type="submit" class="btn btn-primary">
                         Submit
                     </button>
                 </div>
@@ -26,7 +25,7 @@
 
 {% block extra_javascript %}
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.js" integrity="sha512-uto9mlQzrs59VwILcLiRYeLKPPbS/bT71da/OEBYEwcdNUk8jYIy+D176RYoop1Da+f9mvkYrmj5MCLZWEtQuA==" crossorigin="anonymous"></script>
+    {% include 'bundles/jquery-ui-js.html' %}
 
     <script>
         "use strict";
@@ -41,7 +40,7 @@
 {% endblock %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.css"  type="text/css">
+    {% include 'bundles/jquery-ui-css.html' %}
 {% endblock %}
 
 {% block extra_script %}

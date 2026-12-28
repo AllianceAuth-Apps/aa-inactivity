@@ -28,7 +28,7 @@
         <div class="card-body">
             <div class="tab-content">
 
-                <div role="tabcard" class="tab-pane active" id="tab-pending-requests">
+                <div role="tabpanel" class="tab-pane active" id="tab-pending-requests">
                     <div class="table-responsive">
                         <table id="table-pending-requests" style="width: 100%;" class="table table-striped">
                             <thead>
@@ -45,7 +45,7 @@
                     </div>
                 </div>
 
-                <div role="tabcard" class="tab-pane" id="tab-closed-requests">
+                <div role="tabpanel" class="tab-pane" id="tab-closed-requests">
                     <div class="table-responsive">
                         <table id="table-closed-requests" style="width: 100%;" class="table table-striped">
                             <thead>
@@ -154,7 +154,6 @@
 
 {% block extra_css %}
     {% include 'bundles/datatables-css-bs5.html' %}
-    <link rel="stylesheet" href="{% static 'inactivity/css/aa-bootstrap-fix.min.css' %}" type="text/css">
     <link rel="stylesheet" href="{% static 'inactivity/css/inactivity.css' %}" type="text/css">
     <link rel="stylesheet" href="{% static 'inactivity/css/my_requests.css' %}" type="text/css">
 {% endblock %}
