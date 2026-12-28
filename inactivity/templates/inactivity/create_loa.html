@@ -7,7 +7,6 @@
 {% block details %}
     <div class="card">
         <div class="card-body" style="min-height: 100px;">
-            <h5 class="card-title">Create Request</h5>
             <form role="form" method="POST" action="{% url 'inactivity:create_loa_request' %}">
                 {% csrf_token %}
                 {% bootstrap_form form %}

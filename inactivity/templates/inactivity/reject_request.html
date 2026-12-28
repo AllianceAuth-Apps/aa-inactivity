@@ -7,7 +7,6 @@
 {% block details %}
     <div class="card">
         <div class="card-body" style="min-height: 100px;">
-            <h5 class="card-title">Deny Request</h5>
             <form role="form" method="POST" action="{% url 'inactivity:deny_loa_request' loa_request.pk %}">
                 {% csrf_token %}
                 {% bootstrap_form form %}

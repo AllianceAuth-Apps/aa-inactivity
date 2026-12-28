@@ -176,3 +176,26 @@ class TestCreateLoa(NoSocketsTestCase):
         # then
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertFalse(mock_messages.info.called)
+
+
+class TestPageHeaders(NoSocketsTestCase):
+    def test_should_show_title_and_open_requests_on_all_pages(self):
+        # given
+        user = UserMainManagerFactory()
+        loa = LeaveOfAbsenceFactory(approver=None, end=None)
+        self.client.force_login(user)
+        cases = [
+            (reverse("inactivity:my_requests"), "My Requests"),
+            (reverse("inactivity:manage_requests"), "Manage Requests"),
+            (reverse("inactivity:inactive_users"), "Inactive Users"),
+            (reverse("inactivity:create_loa_request"), "Create Request"),
+            (reverse("inactivity:deny_loa_request", args=[loa.pk]), "Deny Request"),
+        ]
+        for url, title in cases:
+            with self.subTest(title=title):
+                # when
+                response = self.client.get(url)
+                # then
+                self.assertContains(response, f"<title>{title} - Leave of Absence")
+                self.assertContains(response, "aa-page-header", count=1)
+                self.assertEqual(response.context["unapproved_count"], 1)

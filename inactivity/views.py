@@ -96,8 +96,8 @@ def create_loa_request(request: HttpRequest):
     else:
         form = CreateRequestForm(user=request.user)
 
-    context = {"form": form}
-    return render(request, "inactivity/create_loa.html", context)
+    context = {"page_title": _("Create Request"), "form": form}
+    return render(request, "inactivity/create_loa.html", _add_common_context(context))
 
 
 @login_required
@@ -208,10 +208,13 @@ def deny_loa_request(request: HttpRequest, loa_request_pk: int):
     else:
         form = RejectRequestForm(initial={"request": str(loa_request)})
 
+    context = {
+        "page_title": _("Deny Request"),
+        "form": form,
+        "loa_request": loa_request,
+    }
     return render(
-        request,
-        "inactivity/reject_request.html",
-        {"form": form, "loa_request": loa_request},
+        request, "inactivity/reject_request.html", _add_common_context(context)
     )
 
 
@@ -223,7 +226,7 @@ def deny_loa_request(request: HttpRequest, loa_request_pk: int):
 def inactive_users(request: HttpRequest):
     """Render view showing inactive users."""
     has_policies = InactivityPingConfig.objects.exists()
-    context = {"page_title": _("Inactive users"), "has_policies": has_policies}
+    context = {"page_title": _("Inactive Users"), "has_policies": has_policies}
     return render(
         request, "inactivity/inactive_users.html", _add_common_context(context)
     )

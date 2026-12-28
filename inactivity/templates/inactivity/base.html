@@ -4,7 +4,7 @@
 
 {% block page_title %}{{ page_title }} - {% translate "Leave of Absence" %}{% endblock %}
 
-{% block header_nav_brand %}{% translate "Leave of Absences" %}{% endblock %}
+{% block header_nav_brand %}{% translate "Leave of Absence" %}{% endblock %}
 
 {% block header_nav_collapse_left %}
     <li class="nav-item">
@@ -13,19 +13,31 @@
         </a>
     </li>
 
+    {% if request.resolver_match.url_name == "create_loa_request" %}
+        <li class="nav-item">
+            <a class="nav-link active" href="#" aria-current="page">{{ page_title }}</a>
+        </li>
+    {% endif %}
+
     {% if perms.inactivity.manage_leave %}
         <li class="nav-item">
             <a class="nav-link {% navactive request 'inactivity:manage_requests' %}" href="{% url 'inactivity:manage_requests' %}">
-                {% translate 'Manage requests' %}
+                {% translate 'Manage Requests' %}
                 {% if unapproved_count > 0 %}
                     <span class="badge text-bg-success">{{ unapproved_count }}</span>
                 {% endif %}
              </a>
         </li>
 
+        {% if request.resolver_match.url_name == "deny_loa_request" %}
+            <li class="nav-item">
+                <a class="nav-link active" href="#" aria-current="page">{{ page_title }}</a>
+            </li>
+        {% endif %}
+
         <li class="nav-item">
             <a class="nav-link {% navactive request 'inactivity:inactive_users' %}" href="{% url 'inactivity:inactive_users' %}">
-                    {% translate 'Inactive users' %}
+                    {% translate 'Inactive Users' %}
             </a>
         </li>
     {% endif %}
@@ -39,6 +51,7 @@
 {% endblock %}
 
 {% block content %}
-    <h2>{{ page_title }}</h2>
+    {% include "framework/header/page-header.html" with title=page_title %}
+
     {% block details %}{% endblock %}
 {% endblock %}
