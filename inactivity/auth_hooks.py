@@ -24,7 +24,7 @@ class LeaveOfAbsenceMenuItem(MenuItemHook):
 
     def render(self, request):
         """Render the menu item for users with access."""
-        if request.user.has_perm("inactivity:manage_requests"):
+        if request.user.has_perm("inactivity.manage_leave"):
             app_count = LeaveOfAbsence.objects.unapproved_count()
             self.count = app_count if app_count and app_count > 0 else None
         if request.user.has_perm("inactivity.basic_access"):
