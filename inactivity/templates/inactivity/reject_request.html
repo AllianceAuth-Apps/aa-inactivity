@@ -2,7 +2,7 @@
 {% load i18n %}
 {% load humanize %}
 {% load static %}
-{% load bootstrap %}
+{% load django_bootstrap5 %}
 
 {% block details %}
     <div class="card card-primary">
@@ -10,7 +10,7 @@
             <h5 class="card-title">Deny Request</h5>
             <form role="form" method="POST" action="{% url 'inactivity:deny_loa_request' loa_request.pk %}">
                 {% csrf_token %}
-                {{ form|bootstrap }}
+                {% bootstrap_form form %}
                 <div class="d-flex justify-content-between">
                     <a class="btn btn-secondary float-left" href="{% url 'inactivity:manage_requests' %}">
                         {% translate "Cancel" %}

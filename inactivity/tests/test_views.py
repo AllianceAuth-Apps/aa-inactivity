@@ -16,6 +16,7 @@ from inactivity.tests.factories import (
 )
 from inactivity.views import (
     create_loa_request,
+    deny_loa_request,
     inactive_users,
     inactive_users_data,
     index,
@@ -91,6 +92,19 @@ class TestViewsAreWorking(NoSocketsTestCase):
         data = json_response_to_python(response)
         pks = {row["pk"] for row in data["data"]}
         self.assertSetEqual(pks, {unapproved_loa.pk})
+
+    def test_should_open_deny_page(self):
+        # given
+        user = UserMainManagerFactory()
+        loa = LeaveOfAbsenceFactory(approver=None, end=None)
+        request = self.factory.get(
+            reverse("inactivity:deny_loa_request", args=[loa.pk])
+        )
+        request.user = user
+        # when
+        response = deny_loa_request(request, loa.pk)
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
 
     def test_inactive_users(self):
         # given
