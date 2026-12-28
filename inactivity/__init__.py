@@ -1,7 +1,5 @@
 """An app for monitoring game activity of members with Member Audit and Alliance Auth."""
 
-default_app_config = "inactivity.apps.InactivityConfig"
-
 __version__ = "3.1.0"
 
 __title__ = "Inactivity"

@@ -32,7 +32,6 @@ dependencies = [
     "allianceauth-app-utils>=1.32",
     "django-multiselectfield",
     "py-cord>=2.4.1",
-    "pytz>=2023.3",
     "humanize>=4.7",
 ]
 
