@@ -41,9 +41,9 @@ class CreateRequestForm(forms.ModelForm):
             pending = LeaveOfAbsence.objects.filter_pending().filter(user=self._user)
             overlapping = False
             if end:
-                if pending.exclude(Q(end__lte=start) | Q(start__gte=end)).exists():
+                if pending.exclude(Q(end__lt=start) | Q(start__gt=end)).exists():
                     overlapping = True
-            elif pending.exclude(end__lte=start).exists():
+            elif pending.exclude(end__lt=start).exists():
                 overlapping = True
 
             if overlapping:
