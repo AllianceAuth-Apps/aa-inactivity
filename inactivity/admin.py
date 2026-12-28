@@ -71,7 +71,7 @@ if settings.DEBUG:
 
         @admin.display(description="Approve selected leave of absences")
         def approve_leaveofabsence(self, request, queryset):
-            queryset.update(approver=request.user)
+            queryset.update(approver=request.user, reason=None)
 
         def has_add_permission(self, request):
             return False

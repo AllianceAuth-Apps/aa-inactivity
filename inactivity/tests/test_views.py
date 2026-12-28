@@ -8,6 +8,7 @@ from django.utils.timezone import now
 
 from app_utils.testing import NoSocketsTestCase, json_response_to_python
 
+from inactivity.models import LeaveOfAbsence
 from inactivity.tests.factories import (
     InactivityPingConfigFactory,
     InactivityPingFactory,
@@ -260,6 +261,52 @@ class TestCreateLoa(NoSocketsTestCase):
         # then
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertFalse(mock_messages.info.called)
+
+
+class TestChangingRequestsRequiresPost(NoSocketsTestCase):
+    def test_should_not_approve_request_on_get(self):
+        # given
+        loa = LeaveOfAbsenceFactory()
+        self.client.force_login(UserMainManagerFactory())
+        # when
+        response = self.client.get(
+            reverse("inactivity:approve_loa_request", args=[loa.pk])
+        )
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.METHOD_NOT_ALLOWED)
+        loa.refresh_from_db()
+        self.assertIsNone(loa.approver)
+
+    def test_should_not_cancel_request_on_get(self):
+        # given
+        loa = LeaveOfAbsenceFactory()
+        self.client.force_login(loa.user)
+        # when
+        response = self.client.get(
+            reverse("inactivity:cancel_loa_request", args=[loa.pk])
+        )
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.METHOD_NOT_ALLOWED)
+        self.assertTrue(LeaveOfAbsence.objects.filter(pk=loa.pk).exists())
+
+    def test_should_render_buttons_as_forms_with_csrf_token(self):
+        # given
+        user = UserMainManagerFactory()
+        loa = LeaveOfAbsenceFactory(user=user)
+        self.client.force_login(user)
+        cases = [
+            ("inactivity:my_open_requests_data", "inactivity:cancel_loa_request"),
+            ("inactivity:list_pending_loa_requests", "inactivity:approve_loa_request"),
+        ]
+        for data_view, action_view in cases:
+            with self.subTest(action=action_view):
+                # when
+                response = self.client.get(reverse(data_view))
+                # then
+                actions = response.json()["data"][0]["actions"]
+                url = reverse(action_view, args=[loa.pk])
+                self.assertIn(f'<form method="post" action="{url}"', actions)
+                self.assertIn('name="csrfmiddlewaretoken"', actions)
 
 
 class TestPageHeaders(NoSocketsTestCase):

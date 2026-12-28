@@ -6,9 +6,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import escape, format_html
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
 
 from allianceauth.notifications import notify
 
@@ -49,7 +51,8 @@ def my_open_requests_data(request: HttpRequest):
         user=request.user
     ):
         row = _make_loa_row(loa_request)
-        actions = _make_action_button_html(
+        actions = _make_action_form_html(
+            request,
             label=_("Cancel"),
             url=reverse("inactivity:cancel_loa_request", args=[loa_request.pk]),
             button_type="danger",
@@ -102,9 +105,14 @@ def create_loa_request(request: HttpRequest):
 
 @login_required
 @permission_required("inactivity.basic_access")
+@require_POST
 def cancel_loa_request(request: HttpRequest, loa_request_pk: int):
     """Render view to cancel a loa request."""
     loa = get_object_or_404(LeaveOfAbsence, pk=loa_request_pk, user=request.user)
+    if loa.approver:
+        messages.warning(request, _("This request has already been processed."))
+        return redirect("inactivity:index")
+
     loa.delete()
     messages.info(request, _("%s has been canceled.") % loa)
     return redirect("inactivity:index")
@@ -131,7 +139,8 @@ def list_pending_loa_requests(request: HttpRequest):
     for loa_request in LeaveOfAbsence.objects.filter_pending():
         row = _make_loa_row(loa_request)
         actions = [
-            _make_action_button_html(
+            _make_action_form_html(
+                request,
                 label="Approve",
                 url=reverse("inactivity:approve_loa_request", args=[loa_request.pk]),
                 button_type="success",
@@ -163,10 +172,16 @@ def list_processed_loa_requests(request: HttpRequest) -> JsonResponse:
 
 @login_required
 @permission_required("inactivity.manage_leave")
+@require_POST
 def approve_loa_request(request: HttpRequest, loa_request_pk: int):
     """Render view to approve a loa request."""
     loa: LeaveOfAbsence = get_object_or_404(LeaveOfAbsence, pk=loa_request_pk)
+    if loa.approver:
+        messages.warning(request, _("This request has already been processed."))
+        return redirect("inactivity:manage_requests")
+
     loa.approver = request.user
+    loa.reason = None
     loa.save()
     messages.success(request, _("You have approved: %s") % loa)
     message = _("%(loa)s has been approved by %(approver_name)s") % {
@@ -185,6 +200,10 @@ def approve_loa_request(request: HttpRequest, loa_request_pk: int):
 def deny_loa_request(request: HttpRequest, loa_request_pk: int):
     """Render view to deny a loa request."""
     loa_request: LeaveOfAbsence = get_object_or_404(LeaveOfAbsence, pk=loa_request_pk)
+    if loa_request.approver:
+        messages.warning(request, _("This request has already been processed."))
+        return redirect("inactivity:manage_requests")
+
     requestor = loa_request.user
 
     if request.method == "POST":
@@ -343,4 +362,15 @@ def _make_action_button_html(
         button_type,
         format_html(' title="{}"', tooltip) if tooltip else "",
         label,
+    )
+
+
+def _make_action_form_html(
+    request: HttpRequest, label: str, url: str, button_type: str, tooltip: str
+) -> str:
+    """Make HTML for an action button that changes data and therefore needs a POST."""
+    return render_to_string(
+        "inactivity/partials/action_form.html",
+        {"label": label, "url": url, "button_type": button_type, "tooltip": tooltip},
+        request=request,
     )
