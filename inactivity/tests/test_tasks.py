@@ -7,10 +7,13 @@ from celery.exceptions import Retry as CeleryRetry
 
 from django.utils.timezone import localdate, now
 
+from app_utils.testdata_factories import GroupFactory
 from app_utils.testing import NoSocketsTestCase
+from memberaudit.models import Character
 from memberaudit.tests.testdata.factories_2 import (
     CharacterFactory,
     CharacterOnlineStatusFactory,
+    CharacterUpdateStatusFactory,
 )
 
 from inactivity import tasks
@@ -190,6 +193,101 @@ class TestCheckInactivityForUser(NoSocketsTestCase):
 
         # when
         tasks.check_inactivity_for_user(user_pk=user.pk)
+
+        # then
+        self.assertFalse(mock_send_inactivity_ping.apply_async.called)
+
+    def test_should_not_ping_when_online_status_is_missing(
+        self, mock_send_inactivity_ping
+    ):
+        # given
+        InactivityPingConfigFactory(days=3)
+        last_login = now() - dt.timedelta(days=5)
+        cases = [
+            # name, main has online status, alt has online status, ping expected
+            ("all missing", False, False, False),
+            ("alt missing", True, False, False),
+            ("main missing", False, True, False),
+            ("none missing", True, True, True),
+        ]
+        for name, main_has_status, alt_has_status, expected in cases:
+            with self.subTest(name):
+                mock_send_inactivity_ping.reset_mock()
+                user = UserMainRequestorFactory()
+                main = CharacterFactory(user=user)
+                alt = CharacterFactory(user=user, is_main=False)
+                for character, has_status in [
+                    (main, main_has_status),
+                    (alt, alt_has_status),
+                ]:
+                    if has_status:
+                        CharacterOnlineStatusFactory(
+                            character=character,
+                            last_login=last_login,
+                            last_logout=last_login + dt.timedelta(hours=4),
+                        )
+                # when
+                tasks.check_inactivity_for_user(user_pk=user.pk)
+                # then
+                self.assertEqual(mock_send_inactivity_ping.apply_async.called, expected)
+
+    def test_should_only_wait_for_online_status_which_can_be_updated(
+        self, mock_send_inactivity_ping
+    ):
+        # given
+        InactivityPingConfigFactory(days=3)
+        last_login = now() - dt.timedelta(days=5)
+        online_status = Character.UpdateSection.ONLINE_STATUS
+        assets = Character.UpdateSection.ASSETS
+        cases = [
+            # name, alt is disabled, sections of alt with has_token_error, ping expected
+            ("not yet updated", False, {}, False),
+            ("disabled", True, {}, True),
+            ("token error", False, {online_status: True}, True),
+            ("other error", False, {online_status: False}, False),
+            ("token error in other section", False, {assets: True}, False),
+            (
+                "token error in other section only",
+                False,
+                {online_status: False, assets: True},
+                False,
+            ),
+        ]
+        for name, is_disabled, sections, expected in cases:
+            with self.subTest(name):
+                mock_send_inactivity_ping.reset_mock()
+                user = UserMainRequestorFactory()
+                CharacterOnlineStatusFactory(
+                    character=CharacterFactory(user=user),
+                    last_login=last_login,
+                    last_logout=last_login + dt.timedelta(hours=4),
+                )
+                alt = CharacterFactory(
+                    user=user, is_main=False, is_disabled=is_disabled
+                )
+                for section, has_token_error in sections.items():
+                    CharacterUpdateStatusFactory(
+                        character=alt,
+                        section=section,
+                        is_success=False,
+                        has_token_error=has_token_error,
+                    )
+                # when
+                tasks.check_inactivity_for_user(user_pk=user.pk)
+                # then
+                self.assertEqual(mock_send_inactivity_ping.apply_async.called, expected)
+
+    def test_should_not_ping_but_warn_when_no_online_status_can_be_updated(
+        self, mock_send_inactivity_ping
+    ):
+        # given
+        InactivityPingConfigFactory(days=3)
+        user = UserMainRequestorFactory()
+        CharacterFactory(user=user, is_disabled=True)
+
+        # when
+        with self.assertLogs(tasks.logger, level="WARNING"):
+            tasks.check_inactivity_for_user(user_pk=user.pk)
 
         # then
         self.assertFalse(mock_send_inactivity_ping.apply_async.called)
@@ -392,6 +490,73 @@ class TestCheckInactivityForUser(NoSocketsTestCase):
             for call in mock_send_inactivity_ping.apply_async.call_args_list
         ]
         self.assertEqual(config_pks, [short_policy.pk])
+
+
+@patch(TASKS_PATH + ".send_inactivity_ping", spec=True)
+class TestRemoveOutdatedPings(NoSocketsTestCase):
+    @staticmethod
+    def _create_user_with_last_login(days_ago: int):
+        user = UserMainRequestorFactory()
+        last_login = now() - dt.timedelta(days=days_ago)
+        CharacterOnlineStatusFactory(
+            character=CharacterFactory(user=user),
+            last_login=last_login,
+            last_logout=last_login + dt.timedelta(hours=4),
+        )
+        return user
+
+    def test_should_keep_ping_while_user_is_inactive(self, _):
+        # given
+        user = self._create_user_with_last_login(days_ago=10)
+        ping = InactivityPingFactory(user=user)
+        # when
+        tasks.check_inactivity_for_user(user_pk=user.pk)
+        # then
+        self.assertTrue(InactivityPing.objects.filter(pk=ping.pk).exists())
+
+    def test_should_remove_ping_when_user_is_active_again(self, _):
+        # given
+        user = self._create_user_with_last_login(days_ago=1)
+        InactivityPingFactory(user=user)
+        other_ping = InactivityPingFactory()
+        # when
+        tasks.check_inactivity_for_user(user_pk=user.pk)
+        # then
+        self.assertEqual(InactivityPing.objects.get(), other_ping)
+
+    def test_should_remove_ping_when_user_is_on_leave(self, _):
+        # given
+        user = self._create_user_with_last_login(days_ago=10)
+        InactivityPingFactory(user=user)
+        other_ping = InactivityPingFactory()
+        LeaveOfAbsenceFactory(user=user, start=localdate(), end=None, is_approved=True)
+        # when
+        tasks.check_inactivity_for_user(user_pk=user.pk)
+        # then
+        self.assertEqual(InactivityPing.objects.get(), other_ping)
+
+    def test_should_remove_ping_when_policy_no_longer_applies(self, _):
+        # given
+        user = self._create_user_with_last_login(days_ago=10)
+        old_policy = InactivityPingConfigFactory(groups=[GroupFactory()])
+        InactivityPingFactory(user=user, config=old_policy)
+        current_ping = InactivityPingFactory(user=user)
+        other_ping = InactivityPingFactory(config=old_policy)
+        # when
+        tasks.check_inactivity_for_user(user_pk=user.pk)
+        # then
+        self.assertCountEqual(InactivityPing.objects.all(), [current_ping, other_ping])
+
+    def test_should_remove_ping_when_user_has_no_registered_characters(self, _):
+        # given
+        user = self._create_user_with_last_login(days_ago=10)
+        current_ping = InactivityPingFactory(user=user)
+        InactivityPingFactory()
+        # when
+        with patch(TASKS_PATH + ".check_inactivity_for_user", spec=True):
+            tasks.check_inactivity()
+        # then
+        self.assertEqual(InactivityPing.objects.get(), current_ping)
 
 
 @patch(TASKS_PATH + ".check_inactivity_for_user", spec=True)

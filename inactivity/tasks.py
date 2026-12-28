@@ -50,6 +50,8 @@ def check_inactivity():
     registered_users = User.objects.filter(
         character_ownerships__character__memberaudit_character__isnull=False
     ).distinct()
+    # Unregistered users are not checked below, so their pings would stay forever
+    InactivityPing.objects.exclude(user__in=registered_users).delete()
     for user_pk in registered_users.values_list("pk", flat=True):
         check_inactivity_for_user.apply_async(
             kwargs={"user_pk": user_pk}, priority=INACTIVITY_TASKS_DEFAULT_PRIORITY
@@ -66,24 +68,50 @@ def check_inactivity_for_user(user_pk: int):
     has_active_loa = approved_loas.filter(
         Q(start__lte=today), Q(end=None) | Q(end__gte=today)
     ).exists()
+    user_pings = InactivityPing.objects.filter(user=user)
     if has_active_loa:
+        user_pings.delete()
         return
 
     last_loa = approved_loas.filter(end__lt=today).order_by("-end").first()
-    for config in InactivityPingConfig.objects.relevant_for_user(user):
+    characters = Character.objects.owned_by_user(user)
+    has_status = characters.filter(online_status__isnull=False).exists()
+    # A character without online status might be the one that was active,
+    # but waiting is pointless when Member Audit can not update it
+    with_token_error = Character.objects.filter(
+        update_status_set__section=Character.UpdateSection.ONLINE_STATUS,
+        update_status_set__has_token_error=True,
+    )
+    is_waiting_for_status = (
+        characters.filter(online_status__isnull=True, is_disabled=False)
+        .exclude(pk__in=with_token_error)
+        .exists()
+    )
+    if not has_status and not is_waiting_for_status and characters.exists():
+        logger.warning(
+            "%s: Can not check inactivity, because Member Audit can not update "
+            "the online status of any character",
+            user,
+        )
+
+    configs = InactivityPingConfig.objects.relevant_for_user(user)
+    user_pings.exclude(config__in=configs).delete()
+    for config in configs:
         threshold_date = today - dt.timedelta(days=config.days)
         is_active = check_user_active(user=user, threshold_date=threshold_date)
         if is_active:
-            InactivityPing.objects.filter(user__pk=user_pk, config=config).delete()
+            user_pings.filter(config=config).delete()
 
         is_excused = last_loa and threshold_date <= last_loa.end
-        was_pinged = InactivityPing.objects.filter(
-            user__pk=user_pk, config=config
-        ).exists()
+        was_pinged = user_pings.filter(config=config).exists()
 
-        is_registered = Character.objects.owned_by_user(user).exists()
-
-        if not is_active and is_registered and not was_pinged and not is_excused:
+        if (
+            has_status
+            and not is_waiting_for_status
+            and not is_active
+            and not was_pinged
+            and not is_excused
+        ):
             send_inactivity_ping.apply_async(
                 kwargs={
                     "user_pk": user_pk,
